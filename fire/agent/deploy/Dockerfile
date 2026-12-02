@@ -1,6 +1,6 @@
 FROM python:3.13-slim
 
-# Bharati Fire mail agent — runs the watcher loop in a container.
+# Bharati Fire mail agent — runs the watcher loop or control panel in a container.
 
 ENV PYTHONUNBUFFERED=1 \
     PYTHONDONTWRITEBYTECODE=1 \
@@ -17,18 +17,17 @@ RUN apt-get update -qq \
 COPY requirements.txt ./
 RUN pip install --no-cache-dir -r requirements.txt
 
-# App code (catalog + corpus must be baked in or mounted at /app/data).
+# App code (data/ and secrets/ are mounted at runtime, never baked into the image).
 COPY src ./src
 COPY scripts ./scripts
+COPY docs ./docs
 
-# Catalog + domain rules are read-only data — bake them in.
-COPY data/catalog.json ./data/catalog.json
-COPY data/domain_rules.json ./data/domain_rules.json
-# Corpus is bigger and changes rarely; mount in production.
+RUN mkdir -p /app/data /app/secrets /run/secrets
 
-# Secrets (Gmail token, .env) are mounted at runtime, never baked.
 ENV DATA_DIR=/app/data \
-    GMAIL_CREDENTIALS_PATH=/run/secrets/gmail_credentials.json \
-    GMAIL_TOKEN_PATH=/app/data/gmail_token.json
+    GMAIL_CREDENTIALS_PATH=/app/secrets/credentials.json \
+    GMAIL_TOKEN_PATH=/app/secrets/token.json
+
+EXPOSE 8765
 
 CMD ["python", "scripts/watch_inbox.py", "--interval", "60"]

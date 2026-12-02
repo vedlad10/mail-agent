@@ -1,0 +1,11 @@
+.venv/
+__pycache__/
+*.pyc
+*.pyo
+.git/
+.env
+data/
+secrets/
+*.token.json
+credentials.json
+.DS_Store

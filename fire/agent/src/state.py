@@ -10,7 +10,7 @@ import os
 import sqlite3
 from pathlib import Path
 
-DATA = Path(os.environ.get("DATA_DIR", "/Users/arnav/Downloads/fire/agent/data"))
+DATA = Path(os.environ.get("DATA_DIR", Path(__file__).resolve().parents[1] / "data"))
 DB_PATH = DATA / "state.db"
 
 
