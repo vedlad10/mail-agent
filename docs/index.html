@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Fire Agent — Bharati Fire Engineers (GitHub Pages Demo &amp; Showcase)</title>
+<title>Fire Agent — Bharati Fire Engineers (Control Panel Demo)</title>
 <style>
 :root{
   --bg:#EDECE8; --card:#FFF; --line:#C9C6BF; --line2:#DEDCD6;
@@ -24,13 +24,6 @@ header .wrap{display:flex;align-items:center;gap:14px;padding-top:0;padding-bott
 header h1{margin:0;font-size:19px;font-weight:700;color:var(--navy)}
 header .sub{font-size:12.5px;color:var(--ink3);margin-top:2px}
 .grow{flex:1}
-
-nav.tabs{display:flex;gap:6px;flex-wrap:wrap}
-nav.tabs button{padding:8px 14px;font-size:13px;border:1px solid var(--line);background:#FAF9F6;color:var(--ink2);cursor:pointer;font-weight:600}
-nav.tabs button.active{background:var(--navy);border-color:var(--navy);color:#fff}
-
-.tab-pane{display:none}
-.tab-pane.active{display:block}
 
 /* state banner */
 .state{display:flex;align-items:center;gap:16px;padding:18px 20px;border:1px solid var(--line);
@@ -55,7 +48,7 @@ button.go:hover:not(:disabled),button.halt:hover:not(:disabled){filter:brightnes
 .c{background:#fff;border:1px solid var(--line);padding:14px 16px}
 .c .k{font-size:11px;text-transform:uppercase;letter-spacing:.7px;color:var(--ink3)}
 .c .v{font-size:28px;font-weight:700;margin-top:4px;line-height:1}
-.c .v.warn{color:var(--warn)} .c .v.run{color:var(--run)} .c .v.navy{color:var(--navy)}
+.c .v.warn{color:var(--warn)} .c .v.run{color:var(--run)}
 .c .s{font-size:12px;color:var(--ink3);margin-top:4px}
 
 .panel{background:#fff;border:1px solid var(--line);margin-bottom:14px}
@@ -94,13 +87,6 @@ pre{background:#1E1E1C;color:#E4E2DC;padding:13px 15px;font-size:12px;line-heigh
   max-height:280px;overflow:auto;margin:0;white-space:pre-wrap}
 .empty{padding:24px 16px;text-align:center;color:var(--ink3);font-size:13px}
 .hint{font-size:12.5px;color:var(--ink3);margin-top:9px;line-height:1.5}
-.img-box{background:#fff;border:1px solid var(--line2);padding:10px;text-align:center}
-.img-box img{max-width:100%;height:auto;display:block;margin:0 auto}
-.img-cap{font-size:12px;color:var(--ink3);margin-top:8px}
-
-.grid-2{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:14px}
-.quote-box{border-left:4px solid var(--run);background:#EFF7F2;padding:12px 14px;font-size:13px;line-height:1.55}
-.quote-box.student{border-left-color:var(--stop);background:#FAF7F2}
 
 #msg{position:fixed;left:0;right:0;bottom:0;background:var(--ink);color:#F0EFEA;
   padding:11px 18px;font-size:13.5px;display:none;z-index:20}
@@ -115,174 +101,64 @@ dialog p{margin:0 0 16px;font-size:13.5px;color:var(--ink2);line-height:1.5}
 <body>
 
 <div class="demo-ribbon">
-  <b>GitHub Pages Static Showcase &amp; Interactive Demo</b> — Python/FastAPI, SQLite, Claude AI &amp; Gmail OAuth run on AWS EC2 or Docker; this browser preview lets you test the Control Panel workflow with sample enquiries.
+  <b>GitHub Pages Interactive Demo</b> — Python/FastAPI, SQLite, Claude AI &amp; Gmail OAuth run on AWS EC2 or Docker; this browser preview lets you test the Control Panel workflow with sample enquiries.
 </div>
 
 <header><div class="wrap">
   <div>
     <h1>Bharati Fire Mail Agent &amp; Sales Desk</h1>
-    <div class="sub">AI Email Triage, Quotation PDF Generation &amp; 8-Module Proactive Sales Desk for Bharati Fire Engineers (FIRE FITE)</div>
+    <div class="sub">Reads new enquiries, prepares four reply options, and lets you choose the Gmail draft</div>
   </div>
   <div class="grow"></div>
-  <nav class="tabs">
-    <button class="active" onclick="showTab('demo', this)">Control Panel Demo</button>
-    <button onclick="showTab('arch', this)">Architecture &amp; Modules</button>
-    <button onclick="showTab('deploy', this)">Deploy &amp; Internship Report</button>
-  </nav>
 </div></header>
 
 <div class="wrap">
 
-  <!-- TAB 1: INTERACTIVE CONTROL PANEL DEMO -->
-  <section id="tab-demo" class="tab-pane active">
-    <div class="state on" id="state">
-      <div class="lamp"></div>
-      <div class="txt">
-        <div class="t" id="stateT">Running (Demo Mode)</div>
-        <div class="d" id="stateD">Checking sample inbox · strict draft-only mode (never sends email automatically)</div>
+  <div class="state on" id="state">
+    <div class="lamp"></div>
+    <div class="txt">
+      <div class="t" id="stateT">Running (Demo Mode)</div>
+      <div class="d" id="stateD">Checking sample inbox · strict draft-only mode (never sends email automatically)</div>
+    </div>
+    <div class="grow"></div>
+    <div class="btns" id="mainBtns">
+      <button class="halt" onclick="toggleWatcher()">Stop the agent</button>
+    </div>
+  </div>
+
+  <div class="cards" id="cards"></div>
+
+  <div class="panel">
+    <h2>Sales desk summary</h2>
+    <div class="b">
+      <div class="cards" id="deskCards" style="margin-bottom:10px"></div>
+      <div class="btns">
+        <button onclick="runSalesDry()">Test run (no drafts or messages)</button>
+        <button onclick="resetDemo()">Reset demo data</button>
       </div>
-      <div class="grow"></div>
-      <div class="btns" id="mainBtns">
-        <button class="halt" onclick="toggleWatcher()">Stop the agent</button>
-      </div>
+      <div class="hint">In production, <code>sales_desk.py</code> runs twice daily (09:30 &amp; 16:30 IST on EC2), creates Gmail drafts only, and sends one WhatsApp summary to managers.</div>
     </div>
+  </div>
 
-    <div class="cards" id="cards"></div>
+  <div class="panel">
+    <h2>Reply options waiting for your selection (Interactive)</h2>
+    <div id="options"></div>
+  </div>
 
-    <div class="panel">
-      <h2>Sales desk summary</h2>
-      <div class="b">
-        <div class="cards" id="deskCards" style="margin-bottom:10px"></div>
-        <div class="btns">
-          <button onclick="runSalesDry()">Test run (no drafts or messages)</button>
-          <button onclick="resetDemo()">Reset demo data</button>
-        </div>
-        <div class="hint">In production, <code>sales_desk.py</code> runs twice daily (09:30 &amp; 16:30 IST on EC2), creates Gmail drafts only, and sends one WhatsApp summary to managers.</div>
-      </div>
-    </div>
+  <div class="panel">
+    <h2>Selected Gmail drafts</h2>
+    <div id="drafts"></div>
+  </div>
 
-    <div class="panel">
-      <h2>Reply options waiting for your selection (Interactive)</h2>
-      <div id="options"></div>
-    </div>
+  <div class="panel">
+    <h2>Sales desk queues (Quotes · Tenders · Renewals · Payments)</h2>
+    <div id="deskTables"></div>
+  </div>
 
-    <div class="panel">
-      <h2>Selected Gmail drafts</h2>
-      <div id="drafts"></div>
-    </div>
-
-    <div class="panel">
-      <h2>Sales desk queues (Quotes · Tenders · Renewals · Payments)</h2>
-      <div id="deskTables"></div>
-    </div>
-
-    <div class="panel">
-      <h2>Activity log</h2>
-      <div class="b"><pre id="log"></pre></div>
-    </div>
-  </section>
-
-  <!-- TAB 2: ARCHITECTURE & MODULES -->
-  <section id="tab-arch" class="tab-pane">
-    <div class="cards">
-      <div class="c"><div class="k">Core Modules (src/)</div><div class="v navy n">24</div><div class="s">6,824 lines of Python + 473-line UI</div></div>
-      <div class="c"><div class="k">Ops &amp; Eval Scripts</div><div class="v navy n">31</div><div class="s">6,037 lines (seed, eval, replay)</div></div>
-      <div class="c"><div class="k">SQLite Tables</div><div class="v navy n">18</div><div class="s">state.py (8) + desk_store.py (10)</div></div>
-      <div class="c"><div class="k">Offline Desk Checks</div><div class="v run n">69 / 69</div><div class="s">scripts/sales_desk_checks.py</div></div>
-    </div>
-
-    <div class="panel">
-      <h2>End-to-End System Architecture</h2>
-      <div class="b">
-        <div class="img-box">
-          <img src="assets/arch_diagram.png" alt="Bharati Fire Mail Agent Architecture Diagram">
-          <div class="img-cap">Two-stage Claude pipeline (Sonnet 4.6 classify + Opus 4.7 multi-option draft), R1–R10 deterministic validator, SQLite state, Control Panel / WhatsApp approval, and 8-module Sales Desk.</div>
-        </div>
-      </div>
-    </div>
-
-    <div class="panel">
-      <h2>14-Year Mailbox Motivation (docs/sales_desk.md)</h2>
-      <div class="b">
-        <div class="img-box">
-          <img src="assets/inbox_metrics.png" alt="Historical Mailbox Enquiry Metrics">
-          <div class="img-cap">5,288 fire-safety enquiry threads analyzed: 1,283 received no email reply, 956 took &gt;24h for a first reply, and only 32% of 1,660 sent quotations received a customer response.</div>
-        </div>
-      </div>
-    </div>
-
-    <div class="panel">
-      <h2>8-Part Proactive Sales Desk (src/sales_desk.py)</h2>
-      <table>
-        <thead><tr><th>#</th><th>Module</th><th>Responsibility</th></tr></thead>
-        <tbody>
-          <tr><td>1</td><td><code>followups.py</code></td><td>Tracks chosen &amp; hand-sent quotes; drafts Day-3 &amp; Day-7 follow-ups without stacking; detects PO wins and 21-day cold quotes.</td></tr>
-          <tr><td>2</td><td><code>tenders.py</code></td><td>Parses Ariba, Reliance &amp; portal invitations with IST conversion; fires 3-day &amp; 1-day reminders and applies <code>BFA/Tender-Closing-Soon</code>.</td></tr>
-          <tr><td>3</td><td><code>renewals.py</code></td><td>Builds service history from orders/collection requests and drafts 12-month refill &amp; AMC renewal offers 30 days early.</td></tr>
-          <tr><td>4</td><td><code>followups.py</code></td><td>Monitors inbox independently of the watcher and alerts once per enquiry unanswered past <code>MAIL_UNANSWERED_HOURS</code> (4h).</td></tr>
-          <tr><td>5</td><td><code>approvals.py</code></td><td>Sends the recommended <em>Balanced</em> option to WhatsApp with a short code; replying <code>OK K7QM</code> creates that Gmail draft.</td></tr>
-          <tr><td>6</td><td><code>house_style.py</code></td><td>Learns greeting, sign-off, and phrasing from 2,400 sent replies plus reviewer deletions (&ge;2 cuts enter the avoid list).</td></tr>
-          <tr><td>7</td><td><code>customer_card.py</code></td><td>Aggregates multi-year history per customer domain/address for prompt context and side-by-side operator review.</td></tr>
-          <tr><td>8</td><td><code>payments.py</code></td><td>Reads bank advices &amp; attached PDFs (payer, net INR, UTR, invoices), matches quotes, and flags TDS short payments.</td></tr>
-        </tbody>
-      </table>
-    </div>
-  </section>
-
-  <!-- TAB 3: DEPLOY & INTERNSHIP REPORT -->
-  <section id="tab-deploy" class="tab-pane">
-    <div class="panel">
-      <h2>Repository &amp; Internship Report</h2>
-      <div class="b">
-        <p style="margin-top:0">
-          Full source code, AWS/Docker configurations, and the complete academic/industry report
-          (<code>Internship_Report_Bharati_Fire_Mail_Agent.docx</code>) are hosted in the repository:
-        </p>
-        <div class="btns">
-          <a href="https://github.com/vedlad10/mail-agent" target="_blank" rel="noopener"><button class="go">Open GitHub Repo</button></a>
-          <a href="https://github.com/vedlad10/mail-agent/blob/main/Internship_Report_Bharati_Fire_Mail_Agent.docx" target="_blank" rel="noopener"><button>View Internship Report (.docx)</button></a>
-        </div>
-      </div>
-    </div>
-
-    <div class="grid-2">
-      <div class="panel">
-        <h2>Employer Feedback Summary (Section 6)</h2>
-        <div class="b">
-          <div class="quote-box">
-            Highlights commercial safety over blind automation: grounded replies in an audited catalog, encoded 21 hand-marked staff draft corrections into deterministic rules (<code>R1–R10</code> in <code>validator.py</code>), enforced zero auto-send boundaries, and built the 8-part Sales Desk addressing quote follow-ups, tender deadlines, renewals, and payment matching.
-          </div>
-        </div>
-      </div>
-      <div class="panel">
-        <h2>Student Feedback Summary (Section 7)</h2>
-        <div class="b">
-          <div class="quote-box student">
-            Key engineering lessons: pairing LLMs with deterministic post-checks, learning from real reviewer markups, designing calm UIs for non-technical operators, handling Windows/Linux process lifecycles, and recommending automated OAuth token alerts, unified CI dependencies, and Shadow-Review readiness metrics.
-          </div>
-        </div>
-      </div>
-    </div>
-
-    <div class="panel">
-      <h2>How to Deploy the Real Backend (Docker Compose or Local Python)</h2>
-      <div class="b">
-<pre># 1. Clone &amp; configure secrets
-git clone https://github.com/vedlad10/mail-agent.git
-cd mail-agent/fire/agent
-cp .env.example .env           # add ANTHROPIC_API_KEY
-# place secrets/credentials.json and run: python scripts/gmail_auth.py
-
-# 2A. Run via Docker Compose (Control Panel on http://127.0.0.1:8765)
-docker compose up -d --build
-
-# 2B. Or run locally with Python venv
-python -m venv .venv
-pip install -r requirements.txt
-python scripts/control_panel.py</pre>
-      </div>
-    </div>
-  </section>
+  <div class="panel">
+    <h2>Activity log</h2>
+    <div class="b"><pre id="log"></pre></div>
+  </div>
 
 </div>
 
@@ -351,13 +227,6 @@ function resetDemo() {
   };
   render();
   say("Demo state restored.");
-}
-
-function showTab(id, btn) {
-  document.querySelectorAll(".tab-pane").forEach(p => p.classList.remove("active"));
-  document.querySelectorAll("nav.tabs button").forEach(b => b.classList.remove("active"));
-  document.getElementById("tab-" + id).classList.add("active");
-  btn.classList.add("active");
 }
 
 function say(t) {
