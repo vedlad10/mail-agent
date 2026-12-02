@@ -1,0 +1,487 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Fire Agent — Bharati Fire Engineers (GitHub Pages Demo &amp; Showcase)</title>
+<style>
+:root{
+  --bg:#EDECE8; --card:#FFF; --line:#C9C6BF; --line2:#DEDCD6;
+  --ink:#1A1A18; --ink2:#54534D; --ink3:#7C7A73;
+  --navy:#1B365D; --run:#1F6B47; --stop:#A32017; --warn:#8A5600;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);
+  font:14px/1.45 "Segoe UI",-apple-system,Roboto,Arial,sans-serif}
+.n{font-variant-numeric:tabular-nums}
+.wrap{max-width:1100px;margin:0 auto;padding:18px}
+
+.demo-ribbon{background:var(--navy);color:#fff;font-size:12.5px;padding:8px 16px;text-align:center}
+.demo-ribbon b{color:#FFD98E}
+
+header{background:#fff;border-bottom:1px solid var(--line);padding:14px 0}
+header .wrap{display:flex;align-items:center;gap:14px;padding-top:0;padding-bottom:0;flex-wrap:wrap}
+header h1{margin:0;font-size:19px;font-weight:700;color:var(--navy)}
+header .sub{font-size:12.5px;color:var(--ink3);margin-top:2px}
+.grow{flex:1}
+
+nav.tabs{display:flex;gap:6px;flex-wrap:wrap}
+nav.tabs button{padding:8px 14px;font-size:13px;border:1px solid var(--line);background:#FAF9F6;color:var(--ink2);cursor:pointer;font-weight:600}
+nav.tabs button.active{background:var(--navy);border-color:var(--navy);color:#fff}
+
+.tab-pane{display:none}
+.tab-pane.active{display:block}
+
+/* state banner */
+.state{display:flex;align-items:center;gap:16px;padding:18px 20px;border:1px solid var(--line);
+  background:#fff;border-left:6px solid var(--ink3);margin-bottom:14px;flex-wrap:wrap}
+.state.on{border-left-color:var(--run)}
+.state.off{border-left-color:var(--ink3)}
+.state .lamp{width:15px;height:15px;border-radius:50%;background:var(--ink3);flex:0 0 auto}
+.state.on .lamp{background:var(--run)}
+.state .txt .t{font-size:19px;font-weight:700}
+.state .txt .d{font-size:12.5px;color:var(--ink2);margin-top:2px}
+
+button{font:inherit;font-weight:600;padding:10px 18px;border:1px solid var(--line);
+  background:#fff;color:var(--ink);cursor:pointer;font-size:13.5px}
+button:hover:not(:disabled){background:#F5F4F0}
+button:disabled{opacity:.45;cursor:not-allowed}
+button.go{background:var(--run);border-color:var(--run);color:#fff}
+button.halt{background:var(--stop);border-color:var(--stop);color:#fff;font-size:14.5px;padding:12px 26px}
+button.go:hover:not(:disabled),button.halt:hover:not(:disabled){filter:brightness(1.08)}
+.btns{display:flex;gap:10px;flex-wrap:wrap}
+
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:12px;margin-bottom:14px}
+.c{background:#fff;border:1px solid var(--line);padding:14px 16px}
+.c .k{font-size:11px;text-transform:uppercase;letter-spacing:.7px;color:var(--ink3)}
+.c .v{font-size:28px;font-weight:700;margin-top:4px;line-height:1}
+.c .v.warn{color:var(--warn)} .c .v.run{color:var(--run)} .c .v.navy{color:var(--navy)}
+.c .s{font-size:12px;color:var(--ink3);margin-top:4px}
+
+.panel{background:#fff;border:1px solid var(--line);margin-bottom:14px}
+.panel>h2{margin:0;font-size:12px;font-weight:700;letter-spacing:.7px;text-transform:uppercase;
+  color:var(--ink2);padding:9px 16px;border-bottom:1px solid var(--line2);background:#FAF9F6}
+.panel>.b{padding:14px 16px}
+
+table{width:100%;border-collapse:collapse;font-size:13.3px}
+th{text-align:left;font-size:11px;text-transform:uppercase;letter-spacing:.6px;
+  color:var(--ink3);font-weight:700;padding:8px 14px;border-bottom:1px solid var(--line2)}
+td{padding:9px 14px;border-bottom:1px solid #EFEEE9;vertical-align:top}
+tr:last-child td{border-bottom:0}
+tr:hover td{background:#FAF9F6}
+
+.choice-batch{padding:16px;border-bottom:1px solid var(--line2)}
+.choice-batch:last-child{border-bottom:0}
+.choice-head{display:flex;gap:12px;align-items:flex-start;margin-bottom:12px}
+.choice-head .subject{font-size:15px;font-weight:700}
+.choice-head .meta{font-size:12.5px;color:var(--ink3);margin-top:3px}
+.option-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.option{border:1px solid var(--line2);background:#FCFBF8;display:flex;flex-direction:column;min-width:0}
+.option .option-title{padding:8px 10px;border-bottom:1px solid var(--line2);font-weight:700;font-size:12.5px}
+.option .reply{padding:11px;white-space:pre-wrap;overflow:auto;max-height:240px;
+  font:12.5px/1.5 "Segoe UI",-apple-system,Roboto,Arial,sans-serif;flex:1}
+.option button{margin:0 10px 10px;background:var(--run);border-color:var(--run);color:#fff}
+.attachments{font-size:12px;color:var(--ink2);margin-top:6px}
+.card-line{font-size:12.5px;color:var(--navy);margin-top:6px;font-weight:600}
+@media(max-width:760px){.option-grid{grid-template-columns:1fr}.choice-head{display:block}}
+
+.badge,.tag{display:inline-block;padding:2px 8px;font-size:11.5px;font-weight:600;border:1px solid var(--line2);background:#F7F6F2;color:var(--ink2)}
+.tag.good,.badge.drafted{color:var(--run);border-color:#B4D7C4;background:#EFF7F2}
+.tag.act,.badge.needs_review{color:var(--warn);border-color:#E0CDA0;background:#FBF6EA}
+.tag.bad{color:var(--stop);border-color:#E5B8B3;background:#FBEFEE}
+
+pre{background:#1E1E1C;color:#E4E2DC;padding:13px 15px;font-size:12px;line-height:1.5;
+  max-height:280px;overflow:auto;margin:0;white-space:pre-wrap}
+.empty{padding:24px 16px;text-align:center;color:var(--ink3);font-size:13px}
+.hint{font-size:12.5px;color:var(--ink3);margin-top:9px;line-height:1.5}
+.img-box{background:#fff;border:1px solid var(--line2);padding:10px;text-align:center}
+.img-box img{max-width:100%;height:auto;display:block;margin:0 auto}
+.img-cap{font-size:12px;color:var(--ink3);margin-top:8px}
+
+.grid-2{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:14px}
+.quote-box{border-left:4px solid var(--run);background:#EFF7F2;padding:12px 14px;font-size:13px;line-height:1.55}
+.quote-box.student{border-left-color:var(--stop);background:#FAF7F2}
+
+#msg{position:fixed;left:0;right:0;bottom:0;background:var(--ink);color:#F0EFEA;
+  padding:11px 18px;font-size:13.5px;display:none;z-index:20}
+#msg.on{display:block}
+dialog{border:1px solid var(--line);padding:0;max-width:460px;background:#fff}
+dialog::backdrop{background:rgba(0,0,0,.35)}
+dialog .b{padding:20px}
+dialog h3{margin:0 0 9px;font-size:16px}
+dialog p{margin:0 0 16px;font-size:13.5px;color:var(--ink2);line-height:1.5}
+</style>
+</head>
+<body>
+
+<div class="demo-ribbon">
+  <b>GitHub Pages Static Showcase &amp; Interactive Demo</b> — Python/FastAPI, SQLite, Claude AI &amp; Gmail OAuth run on AWS EC2 or Docker; this browser preview lets you test the Control Panel workflow with sample enquiries.
+</div>
+
+<header><div class="wrap">
+  <div>
+    <h1>Bharati Fire Mail Agent &amp; Sales Desk</h1>
+    <div class="sub">AI Email Triage, Quotation PDF Generation &amp; 8-Module Proactive Sales Desk for Bharati Fire Engineers (FIRE FITE)</div>
+  </div>
+  <div class="grow"></div>
+  <nav class="tabs">
+    <button class="active" onclick="showTab('demo', this)">Control Panel Demo</button>
+    <button onclick="showTab('arch', this)">Architecture &amp; Modules</button>
+    <button onclick="showTab('deploy', this)">Deploy &amp; Internship Report</button>
+  </nav>
+</div></header>
+
+<div class="wrap">
+
+  <!-- TAB 1: INTERACTIVE CONTROL PANEL DEMO -->
+  <section id="tab-demo" class="tab-pane active">
+    <div class="state on" id="state">
+      <div class="lamp"></div>
+      <div class="txt">
+        <div class="t" id="stateT">Running (Demo Mode)</div>
+        <div class="d" id="stateD">Checking sample inbox · strict draft-only mode (never sends email automatically)</div>
+      </div>
+      <div class="grow"></div>
+      <div class="btns" id="mainBtns">
+        <button class="halt" onclick="toggleWatcher()">Stop the agent</button>
+      </div>
+    </div>
+
+    <div class="cards" id="cards"></div>
+
+    <div class="panel">
+      <h2>Sales desk summary</h2>
+      <div class="b">
+        <div class="cards" id="deskCards" style="margin-bottom:10px"></div>
+        <div class="btns">
+          <button onclick="runSalesDry()">Test run (no drafts or messages)</button>
+          <button onclick="resetDemo()">Reset demo data</button>
+        </div>
+        <div class="hint">In production, <code>sales_desk.py</code> runs twice daily (09:30 &amp; 16:30 IST on EC2), creates Gmail drafts only, and sends one WhatsApp summary to managers.</div>
+      </div>
+    </div>
+
+    <div class="panel">
+      <h2>Reply options waiting for your selection (Interactive)</h2>
+      <div id="options"></div>
+    </div>
+
+    <div class="panel">
+      <h2>Selected Gmail drafts</h2>
+      <div id="drafts"></div>
+    </div>
+
+    <div class="panel">
+      <h2>Sales desk queues (Quotes · Tenders · Renewals · Payments)</h2>
+      <div id="deskTables"></div>
+    </div>
+
+    <div class="panel">
+      <h2>Activity log</h2>
+      <div class="b"><pre id="log"></pre></div>
+    </div>
+  </section>
+
+  <!-- TAB 2: ARCHITECTURE & MODULES -->
+  <section id="tab-arch" class="tab-pane">
+    <div class="cards">
+      <div class="c"><div class="k">Core Modules (src/)</div><div class="v navy n">24</div><div class="s">6,824 lines of Python + 473-line UI</div></div>
+      <div class="c"><div class="k">Ops &amp; Eval Scripts</div><div class="v navy n">31</div><div class="s">6,037 lines (seed, eval, replay)</div></div>
+      <div class="c"><div class="k">SQLite Tables</div><div class="v navy n">18</div><div class="s">state.py (8) + desk_store.py (10)</div></div>
+      <div class="c"><div class="k">Offline Desk Checks</div><div class="v run n">69 / 69</div><div class="s">scripts/sales_desk_checks.py</div></div>
+    </div>
+
+    <div class="panel">
+      <h2>End-to-End System Architecture</h2>
+      <div class="b">
+        <div class="img-box">
+          <img src="assets/arch_diagram.png" alt="Bharati Fire Mail Agent Architecture Diagram">
+          <div class="img-cap">Two-stage Claude pipeline (Sonnet 4.6 classify + Opus 4.7 multi-option draft), R1–R10 deterministic validator, SQLite state, Control Panel / WhatsApp approval, and 8-module Sales Desk.</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="panel">
+      <h2>14-Year Mailbox Motivation (docs/sales_desk.md)</h2>
+      <div class="b">
+        <div class="img-box">
+          <img src="assets/inbox_metrics.png" alt="Historical Mailbox Enquiry Metrics">
+          <div class="img-cap">5,288 fire-safety enquiry threads analyzed: 1,283 received no email reply, 956 took &gt;24h for a first reply, and only 32% of 1,660 sent quotations received a customer response.</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="panel">
+      <h2>8-Part Proactive Sales Desk (src/sales_desk.py)</h2>
+      <table>
+        <thead><tr><th>#</th><th>Module</th><th>Responsibility</th></tr></thead>
+        <tbody>
+          <tr><td>1</td><td><code>followups.py</code></td><td>Tracks chosen &amp; hand-sent quotes; drafts Day-3 &amp; Day-7 follow-ups without stacking; detects PO wins and 21-day cold quotes.</td></tr>
+          <tr><td>2</td><td><code>tenders.py</code></td><td>Parses Ariba, Reliance &amp; portal invitations with IST conversion; fires 3-day &amp; 1-day reminders and applies <code>BFA/Tender-Closing-Soon</code>.</td></tr>
+          <tr><td>3</td><td><code>renewals.py</code></td><td>Builds service history from orders/collection requests and drafts 12-month refill &amp; AMC renewal offers 30 days early.</td></tr>
+          <tr><td>4</td><td><code>followups.py</code></td><td>Monitors inbox independently of the watcher and alerts once per enquiry unanswered past <code>MAIL_UNANSWERED_HOURS</code> (4h).</td></tr>
+          <tr><td>5</td><td><code>approvals.py</code></td><td>Sends the recommended <em>Balanced</em> option to WhatsApp with a short code; replying <code>OK K7QM</code> creates that Gmail draft.</td></tr>
+          <tr><td>6</td><td><code>house_style.py</code></td><td>Learns greeting, sign-off, and phrasing from 2,400 sent replies plus reviewer deletions (&ge;2 cuts enter the avoid list).</td></tr>
+          <tr><td>7</td><td><code>customer_card.py</code></td><td>Aggregates multi-year history per customer domain/address for prompt context and side-by-side operator review.</td></tr>
+          <tr><td>8</td><td><code>payments.py</code></td><td>Reads bank advices &amp; attached PDFs (payer, net INR, UTR, invoices), matches quotes, and flags TDS short payments.</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <!-- TAB 3: DEPLOY & INTERNSHIP REPORT -->
+  <section id="tab-deploy" class="tab-pane">
+    <div class="panel">
+      <h2>Repository &amp; Internship Report</h2>
+      <div class="b">
+        <p style="margin-top:0">
+          Full source code, AWS/Docker configurations, and the complete academic/industry report
+          (<code>Internship_Report_Bharati_Fire_Mail_Agent.docx</code>) are hosted in the repository:
+        </p>
+        <div class="btns">
+          <a href="https://github.com/vedlad10/mail-agent" target="_blank" rel="noopener"><button class="go">Open GitHub Repo</button></a>
+          <a href="https://github.com/vedlad10/mail-agent/blob/main/Internship_Report_Bharati_Fire_Mail_Agent.docx" target="_blank" rel="noopener"><button>View Internship Report (.docx)</button></a>
+        </div>
+      </div>
+    </div>
+
+    <div class="grid-2">
+      <div class="panel">
+        <h2>Employer Feedback Summary (Section 6)</h2>
+        <div class="b">
+          <div class="quote-box">
+            Highlights commercial safety over blind automation: grounded replies in an audited catalog, encoded 21 hand-marked staff draft corrections into deterministic rules (<code>R1–R10</code> in <code>validator.py</code>), enforced zero auto-send boundaries, and built the 8-part Sales Desk addressing quote follow-ups, tender deadlines, renewals, and payment matching.
+          </div>
+        </div>
+      </div>
+      <div class="panel">
+        <h2>Student Feedback Summary (Section 7)</h2>
+        <div class="b">
+          <div class="quote-box student">
+            Key engineering lessons: pairing LLMs with deterministic post-checks, learning from real reviewer markups, designing calm UIs for non-technical operators, handling Windows/Linux process lifecycles, and recommending automated OAuth token alerts, unified CI dependencies, and Shadow-Review readiness metrics.
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="panel">
+      <h2>How to Deploy the Real Backend (Docker Compose or Local Python)</h2>
+      <div class="b">
+<pre># 1. Clone &amp; configure secrets
+git clone https://github.com/vedlad10/mail-agent.git
+cd mail-agent/fire/agent
+cp .env.example .env           # add ANTHROPIC_API_KEY
+# place secrets/credentials.json and run: python scripts/gmail_auth.py
+
+# 2A. Run via Docker Compose (Control Panel on http://127.0.0.1:8765)
+docker compose up -d --build
+
+# 2B. Or run locally with Python venv
+python -m venv .venv
+pip install -r requirements.txt
+python scripts/control_panel.py</pre>
+      </div>
+    </div>
+  </section>
+
+</div>
+
+<dialog id="confirm"><div class="b">
+  <h3>Start the agent (Demo)?</h3>
+  <p>In production, this starts inbox polling every 60 seconds and creates four reply options in SQLite. No email is ever sent automatically.</p>
+  <div class="btns">
+    <button class="go" onclick="reallyStart()">Yes, start</button>
+    <button onclick="document.getElementById('confirm').close()">Cancel</button>
+  </div>
+</div></dialog>
+
+<div id="msg"></div>
+
+<script>
+const INITIAL_BATCHES = [
+  {
+    message_id: "demo-msg-101",
+    subject: "RFQ: 4 Kg ABC & 6.5 Kg CO2 Fire Extinguishers — Plant Expansion",
+    sender_name: "Rohan Deshmukh",
+    sender: "purchase@sterling-eng.example",
+    intent: "quotation",
+    quote_ref: "BFE/QTN/FE/412-2627",
+    status: "awaiting_selection",
+    attachments: ["Quotation_BFE-QTN-FE-412-2627.pdf", "FireFite_Customer_Catalogue.pdf"],
+    card: "Repeat corporate buyer · 3 prior orders (last: Rs. 1,48,000 in Jan 2026) · 0 open follow-ups",
+    options: [
+      { index: 0, label: "Balanced", body: "Dear Rohan,\n\nThank you for your enquiry. Our formal quotation reference BFE/QTN/FE/412-2627 is attached along with our product catalogue.\n\nSummary of items (full details in attached PDF):\n  - Fire Fite ABC Stored Pressure 4 Kg (IS 15683:2006) x 25 nos\n  - Fire Fite CO2 Extinguisher 6.5 Kg (IS 15683:2006) x 10 nos\n\nStandard terms: GST 18% extra, freight extra, validity 30 days.\n\nBest regards,\nSales Team\nBharati Fire Engineers" },
+      { index: 1, label: "Concise", body: "Dear Rohan,\n\nPlease find attached quotation BFE/QTN/FE/412-2627 for 25 nos of 4 Kg ABC and 10 nos of 6.5 Kg CO2 extinguishers (IS 15683:2006), together with our product catalogue.\n\nGST 18% and freight extra; valid 30 days. Let us know if you need any revision.\n\nBest regards,\nSales Team\nBharati Fire Engineers" },
+      { index: 2, label: "Warm", body: "Dear Rohan,\n\nHope you are doing well. Thank you for reaching out again for your plant expansion requirement.\n\nWe have prepared quotation BFE/QTN/FE/412-2627 (attached) covering the 4 Kg ABC and 6.5 Kg CO2 units, plus our product catalogue. Happy to arrange a quick call if you'd like to discuss delivery schedules.\n\nBest regards,\nSales Team\nBharati Fire Engineers" },
+      { index: 3, label: "Action-focused", body: "Dear Rohan,\n\nAttached is quotation BFE/QTN/FE/412-2627 for your plant expansion:\n  - 25 x 4 Kg ABC Stored Pressure\n  - 10 x 6.5 Kg CO2\n\nKindly share your delivery location and GSTIN so we can confirm dispatch lead time once approved.\n\nBest regards,\nSales Team\nBharati Fire Engineers" }
+    ]
+  },
+  {
+    message_id: "demo-msg-102",
+    subject: "Enquiry for 9 Ltr Foam extinguishers with marine IRS approval",
+    sender_name: "Meera Nair",
+    sender: "ops@coastalmarine.example",
+    intent: "quotation",
+    quote_ref: null,
+    status: "awaiting_selection_review",
+    attachments: ["FireFite_Customer_Catalogue.pdf"],
+    card: "New enquiry · first contact from coastalmarine.example",
+    options: [
+      { index: 0, label: "Balanced", body: "Dear Meera,\n\nThank you for your enquiry for 9 Ltr Foam extinguishers with marine IRS approval.\n\nOur technical team is reviewing the IRS certification requirement and will share a formal quotation shortly. Could you confirm the required quantity and port of delivery?\n\nBest regards,\nSales Team\nBharati Fire Engineers" },
+      { index: 1, label: "Concise", body: "Dear Meera,\n\nThank you for writing in regarding 9 Ltr Foam extinguishers with IRS approval. Our team is checking certification availability and will revert with a formal quote. Please share the required quantity.\n\nBest regards,\nSales Team\nBharati Fire Engineers" },
+      { index: 2, label: "Warm", body: "Dear Meera,\n\nThank you for contacting Bharati Fire Engineers. We are reviewing your 9 Ltr IRS-approved Foam extinguisher requirement with our team and will get back to you soon—feel free to share quantities or vessel timelines in the meantime.\n\nBest regards,\nSales Team\nBharati Fire Engineers" },
+      { index: 3, label: "Action-focused", body: "Dear Meera,\n\nWe have routed your IRS-approved 9 Ltr Foam extinguisher enquiry for technical verification. Please confirm the quantity and delivery location so we can issue the formal quotation.\n\nBest regards,\nSales Team\nBharati Fire Engineers" }
+    ]
+  }
+];
+
+let state = {};
+function resetDemo() {
+  state = {
+    running: true,
+    batches: JSON.parse(JSON.stringify(INITIAL_BATCHES)),
+    drafts: [
+      { subject: "RE: Annual Refilling — MIDC Taloja Plant", intent: "refill", quote_ref: "BFE/QTN/FE/409-2627", status: "drafted", option: "Balanced", time: "2 hrs ago" }
+    ],
+    logs: [
+      "[demo] Control panel initialized (strict draft-only mode)",
+      "[demo] Loaded 2 sample enquiries awaiting 4-option selection",
+      "[demo] Sales desk loaded: 3 open quotes, 2 closing tenders, 1 TDS payment check"
+    ]
+  };
+  render();
+  say("Demo state restored.");
+}
+
+function showTab(id, btn) {
+  document.querySelectorAll(".tab-pane").forEach(p => p.classList.remove("active"));
+  document.querySelectorAll("nav.tabs button").forEach(b => b.classList.remove("active"));
+  document.getElementById("tab-" + id).classList.add("active");
+  btn.classList.add("active");
+}
+
+function say(t) {
+  const m = document.getElementById("msg");
+  m.textContent = t;
+  m.classList.add("on");
+  clearTimeout(say._t);
+  say._t = setTimeout(() => m.classList.remove("on"), 3500);
+}
+
+function toggleWatcher() {
+  if (state.running) {
+    state.running = false;
+    state.logs.unshift("[demo] Watcher stopped by operator");
+    render();
+    say("Demo watcher stopped.");
+  } else {
+    document.getElementById("confirm").showModal();
+  }
+}
+
+function reallyStart() {
+  document.getElementById("confirm").close();
+  state.running = true;
+  state.logs.unshift("[demo] Watcher started (interval=60s, shadow=true)");
+  render();
+  say("Demo watcher started.");
+}
+
+function selectOption(msgId, idx) {
+  const i = state.batches.findIndex(b => b.message_id === msgId);
+  if (i === -1) return;
+  const b = state.batches.splice(i, 1)[0];
+  const opt = b.options[idx];
+  state.drafts.unshift({
+    subject: b.subject,
+    intent: b.intent,
+    quote_ref: b.quote_ref || "—",
+    status: b.status === "awaiting_selection_review" ? "needs_review" : "drafted",
+    option: opt.label,
+    time: "just now"
+  });
+  state.logs.unshift(`[demo] Selected Option ${idx + 1} (${opt.label}) for "${b.subject}" -> simulated Gmail draft created`);
+  render();
+  say(`Simulated Gmail draft created using Option ${idx + 1} (${opt.label}).`);
+}
+
+function runSalesDry() {
+  state.logs.unshift("[demo] Sales desk dry-run: 2 Day-3 follow-ups identified, 1 tender due in 24h, 0 emails sent");
+  render();
+  say("Sales desk dry-run completed (no drafts or messages sent).");
+}
+
+function render() {
+  const st = document.getElementById("state");
+  st.className = "state " + (state.running ? "on" : "off");
+  document.getElementById("stateT").textContent = state.running ? "Running (Demo Mode)" : "Stopped (Demo Mode)";
+  document.getElementById("mainBtns").innerHTML = state.running
+    ? `<button class="halt" onclick="toggleWatcher()">Stop the agent</button>`
+    : `<button class="go" onclick="toggleWatcher()">Start the agent</button>`;
+
+  const reviewCount = state.batches.filter(b => b.status === "awaiting_selection_review").length +
+                      state.drafts.filter(d => d.status === "needs_review").length;
+  document.getElementById("cards").innerHTML = [
+    ["Waiting for selection", state.batches.length, "four reply choices each", state.batches.length ? "warn" : ""],
+    ["Drafts selected", state.drafts.length, "simulated Gmail drafts", "run"],
+    ["Need a closer look", reviewCount, "flagged by validator / gate", reviewCount ? "warn" : ""],
+    ["Auto-sent emails", 0, "draft-only safety invariant", ""]
+  ].map(([k,v,s,c]) => `<div class="c"><div class="k">${k}</div><div class="v ${c} n">${v}</div><div class="s">${s}</div></div>`).join("");
+
+  document.getElementById("deskCards").innerHTML = [
+    ["Open quotes", 3, "Rs. 4,82,000 pipeline", ""],
+    ["Unanswered > 4 h", 1, "SLA alert triggered once", "warn"],
+    ["Tenders closing", 2, "Ariba & Reliance", "warn"],
+    ["Renewals due (30 d)", 4, "12-mo refill / AMC", ""],
+    ["Payments to check", 1, "2% short (TDS?)", "warn"]
+  ].map(([k,v,s,c]) => `<div class="c"><div class="k">${k}</div><div class="v ${c} n">${v}</div><div class="s">${s}</div></div>`).join("");
+
+  const optsEl = document.getElementById("options");
+  if (!state.batches.length) {
+    optsEl.innerHTML = '<div class="empty">All sample reply options have been selected! Click <b>Reset demo data</b> above to replay.</div>';
+  } else {
+    optsEl.innerHTML = state.batches.map(b => `<section class="choice-batch">
+      <div class="choice-head">
+        <div class="grow">
+          <div class="subject">${b.subject}</div>
+          <div class="meta">From ${b.sender_name} &lt;${b.sender}&gt; · ${b.intent}${b.quote_ref ? " · quotation " + b.quote_ref : ""}</div>
+          <div class="attachments">Will attach: ${b.attachments.join(", ")}</div>
+          <div class="card-line">${b.card}</div>
+        </div>
+        ${b.status === "awaiting_selection_review" ? '<span class="badge needs_review">needs closer review</span>' : ""}
+      </div>
+      <div class="option-grid">${b.options.map((o, i) => `<article class="option">
+        <div class="option-title">Option ${i + 1} · ${o.label}</div>
+        <div class="reply">${o.body}</div>
+        <button onclick="selectOption('${b.message_id}', ${i})">Use this reply</button>
+      </article>`).join("")}</div>
+    </section>`).join("");
+  }
+
+  document.getElementById("drafts").innerHTML = `<table>
+    <thead><tr><th>Subject</th><th>Option</th><th>Intent</th><th>Quote</th><th>Status</th><th>When</th></tr></thead>
+    <tbody>${state.drafts.map(d => `<tr>
+      <td><b>${d.subject}</b></td>
+      <td>${d.option}</td>
+      <td>${d.intent}</td>
+      <td class="n">${d.quote_ref}</td>
+      <td><span class="badge ${d.status}">${d.status.replace("_", " ")}</span></td>
+      <td>${d.time}</td>
+    </tr>`).join("")}</tbody></table>`;
+
+  document.getElementById("deskTables").innerHTML = `<table>
+    <thead><tr><th>Module</th><th>Sample Item</th><th>Status / Action</th></tr></thead>
+    <tbody>
+      <tr><td><b>Quote Follow-up</b></td><td>BFE/QTN/FE/398-2627 · Apex Infra (Rs. 1,64,000)</td><td><span class="tag act">Day-3 follow-up drafted</span></td></tr>
+      <tr><td><b>Tender Radar</b></td><td>Reliance ANSMTP RFQ #88412 · CO2 &amp; DCP Units</td><td><span class="tag bad">Closes in 22 h · 1-day alert</span></td></tr>
+      <tr><td><b>Refill Renewal</b></td><td>Sahyadri Logistics (last serviced 11.5 mo ago)</td><td><span class="tag good">Renewal offer drafted</span></td></tr>
+      <tr><td><b>Payment Matcher</b></td><td>SBI Advice UTR-994120 · Rs. 98,000 vs Rs. 1,00,000</td><td><span class="tag act">Short by 2% (TDS?)</span></td></tr>
+    </tbody></table>`;
+
+  document.getElementById("log").textContent = state.logs.join("\n");
+}
+
+resetDemo();
+</script>
+</body>
+</html>
