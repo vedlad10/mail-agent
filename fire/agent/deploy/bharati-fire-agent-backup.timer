@@ -1,0 +1,11 @@
+[Unit]
+Description=Run Bharati Fire Mail Agent state DB backup
+
+[Timer]
+# EC2 runs in UTC. 19:30 UTC = 01:00 IST.
+OnCalendar=*-*-* 19:30:00
+Persistent=true
+RandomizedDelaySec=5m
+
+[Install]
+WantedBy=timers.target

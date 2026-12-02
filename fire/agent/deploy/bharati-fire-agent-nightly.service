@@ -1,0 +1,17 @@
+[Unit]
+Description=Bharati Fire Mail Agent nightly unread-mail backfill
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=ubuntu
+Group=ubuntu
+WorkingDirectory=/opt/bharati-fire-agent
+EnvironmentFile=/opt/bharati-fire-agent/.env
+ExecStart=/opt/bharati-fire-agent/.venv/bin/python /opt/bharati-fire-agent/scripts/watch_inbox.py --once --max-per-poll 100 --shadow --query "label:inbox is:unread newer_than:7d"
+StandardOutput=append:/var/log/bharati-fire-agent/nightly.log
+StandardError=append:/var/log/bharati-fire-agent/nightly.err
+
+[Install]
+WantedBy=multi-user.target

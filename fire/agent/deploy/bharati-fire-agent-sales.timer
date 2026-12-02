@@ -1,0 +1,13 @@
+[Unit]
+Description=Run the Bharati Fire Mail Agent sales desk twice a day
+
+[Timer]
+# EC2 runs in UTC. 04:00 UTC = 09:30 IST (start of day), 11:00 UTC = 16:30 IST
+# (time to act on tender reminders and follow-ups before close of business).
+OnCalendar=*-*-* 04:00:00
+OnCalendar=*-*-* 11:00:00
+Persistent=true
+RandomizedDelaySec=5m
+
+[Install]
+WantedBy=timers.target

@@ -1,0 +1,11 @@
+[Unit]
+Description=Run Bharati Fire Mail Agent nightly unread-mail backfill
+
+[Timer]
+# EC2 runs in UTC. 18:45 UTC = 00:15 IST.
+OnCalendar=*-*-* 18:45:00
+Persistent=true
+RandomizedDelaySec=5m
+
+[Install]
+WantedBy=timers.target

@@ -1,0 +1,250 @@
+OPERATIONS RUNBOOK — Bharati Fire Mail Agent
+============================================
+
+Last updated: 2026-05-04
+Owner: <whoever is on shadow-mode review>
+
+──────────────────────────────────────────────────────────────────────
+DEPLOYED RESOURCES (account 991850589981, region ap-south-1)
+──────────────────────────────────────────────────────────────────────
+
+  EC2 instance:       i-08dcc99849a3445b7 (t4g.small, Ubuntu 22.04 ARM)
+                      public IP 52.66.233.191 (no inbound; SSM only)
+  Auto Scaling:       bharati-fire-agent-asg
+  Launch template:    lt-058c5d97381fb3a41
+  Security group:     sg-06f4a44dae14f8556 (egress only)
+  IAM role:           bharati-fire-agent-ec2 (S3 read + Secrets read +
+                      SSM + CloudWatch agent)
+  S3 bucket:          bharati-fire-agent-991850589981
+                      (encrypted, private, no public access)
+                      keeps tarballs:  agent-latest.tar.gz
+                                       agent-YYYYMMDD-HHMMSS.tar.gz
+  Secrets Manager:    bharati-fire/anthropic-api-key
+                      bharati-fire/gmail-credentials
+                      bharati-fire/gmail-token
+  CloudWatch logs:    /bharati-fire/watcher  (30-day retention)
+                      /bharati-fire/syslog   (7-day retention)
+                      /bharati-fire/userdata (boot logs)
+  CloudWatch alarm:   BFA-watcher-silent   (fires when no log events
+                      for 10 min — wire to SNS for email/SMS alert)
+  Nightly backfill:   bharati-fire-agent-nightly.timer
+                      runs 00:15 IST daily, checks unread inbox from last
+                      7 days, saves shadow review drafts only.
+  Daily digest:       bharati-fire-agent-digest.timer
+                      runs 00:45 IST daily, creates a Gmail draft summary.
+  State backup:       bharati-fire-agent-backup.timer
+                      runs 01:00 IST daily, backs up data/state.db to S3.
+  Retry queue:        bharati-fire-agent-retry.timer
+                      retries transient LLM/API failures from BFA/Retry.
+  Sales desk:         bharati-fire-agent-sales.timer
+                      runs 09:30 and 16:30 IST: quote follow-up drafts,
+                      unanswered enquiries, tender reminders, renewal
+                      drafts, payment matching. Drafts only; see
+                      docs/sales_desk.md. Logs: /var/log/bharati-fire-agent/sales.log
+
+──────────────────────────────────────────────────────────────────────
+DAILY CHECKLIST
+──────────────────────────────────────────────────────────────────────
+
+  1. Open Gmail → label "BFA/Shadow-Review"
+  2. For each draft saved overnight:
+     a. Read the email body (cover note)
+     b. Open the attached PDF quotation
+     c. Decide: ✅ send-as-is | ✏️ edit-and-send | ❌ delete (wrong)
+     d. Note the verdict on a sheet for weekly tightening
+
+  3. Run the metrics command to see daily counts:
+
+       aws ssm start-session --region ap-south-1 \
+           --target i-08dcc99849a3445b7
+       cd /opt/bharati-fire-agent
+       set -a; . ./.env; set +a
+       sudo -E -u ubuntu .venv/bin/python scripts/metrics.py
+
+──────────────────────────────────────────────────────────────────────
+COMMON TASKS
+──────────────────────────────────────────────────────────────────────
+
+  Switch inbox to info@bharatifire.com:
+    1. Locally:  cd /Users/arnav/Downloads/fire/agent
+    2. Run scripts/gmail_auth.py while logged into Google as
+       info@bharatifire.com
+    3. New token saved to secrets/token.json
+    4. Push to AWS Secrets Manager:
+         aws secretsmanager update-secret \
+             --region ap-south-1 \
+             --secret-id bharati-fire/gmail-token \
+             --secret-string "$(cat secrets/token.json)"
+    5. SSM the EC2 to refresh:
+         aws ssm send-command --region ap-south-1 \
+             --instance-ids i-08dcc99849a3445b7 \
+             --document-name AWS-RunShellScript \
+             --parameters 'commands=[
+               "aws secretsmanager get-secret-value --region ap-south-1 --secret-id bharati-fire/gmail-token --query SecretString --output text > /opt/bharati-fire-agent/secrets/token.json",
+               "chown ubuntu:ubuntu /opt/bharati-fire-agent/secrets/token.json",
+               "systemctl restart bharati-fire-agent"
+             ]'
+
+  Push a code update from local to EC2:
+    1. (After your local edits)
+       cd /Users/arnav/Downloads/fire/agent
+       COPYFILE_DISABLE=1 tar --no-xattrs \
+           --exclude='.venv' --exclude='__pycache__' \
+           --exclude='secrets' --exclude='.env' \
+           --exclude='data/eval_*' --exclude='data/*.log' \
+           --exclude='data/threads.jsonl' \
+           --exclude='data/state.db' \
+           -czf /tmp/bharati-fire-agent.tar.gz .
+    2. Upload:
+         AWS_PROFILE=admin aws s3 cp /tmp/bharati-fire-agent.tar.gz \
+             s3://bharati-fire-agent-991850589981/agent-latest.tar.gz \
+             --region ap-south-1
+    3. Refresh on EC2:
+         aws ssm send-command --region ap-south-1 \
+             --instance-ids i-08dcc99849a3445b7 \
+             --document-name AWS-RunShellScript \
+             --parameters 'commands=[
+               "aws s3 cp s3://bharati-fire-agent-991850589981/agent-latest.tar.gz /tmp/r.tar.gz --region ap-south-1",
+               "cd /opt/bharati-fire-agent && sudo -u ubuntu tar -xzf /tmp/r.tar.gz --no-same-owner --no-same-permissions",
+               "sudo -u ubuntu uv pip install --python /opt/bharati-fire-agent/.venv/bin/python -r /opt/bharati-fire-agent/requirements.txt 2>&1 | tail -3",
+               "chown -R ubuntu:ubuntu /opt/bharati-fire-agent",
+               "systemctl restart bharati-fire-agent"
+             ]'
+
+  Tail logs in real time:
+    aws logs tail /bharati-fire/watcher --follow --region ap-south-1
+
+  Check / run nightly backfill:
+    aws ssm send-command --region ap-south-1 \
+        --instance-ids i-08dcc99849a3445b7 \
+        --document-name AWS-RunShellScript \
+        --parameters 'commands=[
+          "systemctl list-timers bharati-fire-agent-nightly.timer --no-pager",
+          "systemctl start bharati-fire-agent-nightly.service",
+          "tail -100 /var/log/bharati-fire-agent/nightly.log",
+          "tail -100 /var/log/bharati-fire-agent/nightly.err"
+        ]'
+
+  Check / run daily digest:
+    aws ssm send-command --region ap-south-1 \
+        --instance-ids i-08dcc99849a3445b7 \
+        --document-name AWS-RunShellScript \
+        --parameters 'commands=[
+          "systemctl list-timers bharati-fire-agent-digest.timer --no-pager",
+          "systemctl start bharati-fire-agent-digest.service",
+          "tail -100 /var/log/bharati-fire-agent/digest.log",
+          "tail -100 /var/log/bharati-fire-agent/digest.err"
+        ]'
+
+  Check / run state backup:
+    aws ssm send-command --region ap-south-1 \
+        --instance-ids i-08dcc99849a3445b7 \
+        --document-name AWS-RunShellScript \
+        --parameters 'commands=[
+          "systemctl list-timers bharati-fire-agent-backup.timer --no-pager",
+          "systemctl start bharati-fire-agent-backup.service",
+          "tail -100 /var/log/bharati-fire-agent/backup.log",
+          "tail -100 /var/log/bharati-fire-agent/backup.err"
+        ]'
+
+  Check / run retry queue:
+    aws ssm send-command --region ap-south-1 \
+        --instance-ids i-08dcc99849a3445b7 \
+        --document-name AWS-RunShellScript \
+        --parameters 'commands=[
+          "systemctl list-timers bharati-fire-agent-retry.timer --no-pager",
+          "systemctl start bharati-fire-agent-retry.service",
+          "tail -100 /var/log/bharati-fire-agent/retry.log",
+          "tail -100 /var/log/bharati-fire-agent/retry.err"
+        ]'
+
+  Rotate the Anthropic API key (do this every 90 days):
+    1. Generate a new key at console.anthropic.com
+    2. AWS_PROFILE=admin aws secretsmanager update-secret \
+         --region ap-south-1 \
+         --secret-id bharati-fire/anthropic-api-key \
+         --secret-string "$NEW_KEY"
+    3. SSM the EC2 to refresh .env and restart service:
+         (use the same SSM trick as the gmail-token rotate above)
+
+  Pause the agent (e.g., during maintenance):
+    aws ssm send-command --region ap-south-1 \
+        --instance-ids i-08dcc99849a3445b7 \
+        --document-name AWS-RunShellScript \
+        --parameters 'commands=["systemctl stop bharati-fire-agent"]'
+
+  Resume:
+    aws ssm send-command --region ap-south-1 \
+        --instance-ids i-08dcc99849a3445b7 \
+        --document-name AWS-RunShellScript \
+        --parameters 'commands=["systemctl start bharati-fire-agent"]'
+
+  GRADUATE FROM SHADOW MODE TO LIVE DRAFTS:
+    Once shadow rate of approval ≥ 85% on routine quotes,
+    edit the systemd override to drop --shadow:
+
+      aws ssm send-command --region ap-south-1 \
+          --instance-ids i-08dcc99849a3445b7 \
+          --document-name AWS-RunShellScript \
+          --parameters 'commands=[
+            "rm -f /etc/systemd/system/bharati-fire-agent.service.d/override.conf",
+            "systemctl daemon-reload",
+            "systemctl restart bharati-fire-agent"
+          ]'
+
+    After this, drafts go to label BFA/Inquiry-Pending instead of
+    BFA/Shadow-Review — but they are still NOT auto-sent. The sales
+    person still clicks Send manually in Gmail UI.
+
+──────────────────────────────────────────────────────────────────────
+TROUBLESHOOTING
+──────────────────────────────────────────────────────────────────────
+
+  Symptom: alarm BFA-watcher-silent fires.
+    1. Check service status:
+         aws ssm send-command --region ap-south-1 \
+             --instance-ids i-08dcc99849a3445b7 \
+             --document-name AWS-RunShellScript \
+             --parameters 'commands=[
+               "systemctl status bharati-fire-agent --no-pager",
+               "systemctl status amazon-cloudwatch-agent --no-pager",
+               "systemctl status bfa-heartbeat.timer --no-pager",
+               "tail -50 /var/log/bharati-fire-agent/watcher.err",
+               "journalctl -u bharati-fire-agent -n 30 --no-pager"
+             ]'
+    2. Common causes:
+         - Anthropic API rate limit / outage (check /bharati-fire/watcher
+           for retry events)
+         - Gmail token expired (re-OAuth as in "Switch inbox" above)
+         - CloudWatch agent / bfa-heartbeat timer not running
+         - EC2 instance stopped / failed (check AWS console)
+
+  Symptom: drafts have no PDF attached.
+    Likely reportlab not installed. SSM to check:
+      sudo -u ubuntu /opt/bharati-fire-agent/.venv/bin/python \
+          -c "import reportlab; print(reportlab.__version__)"
+    If missing:
+      sudo -u ubuntu uv pip install --python \
+          /opt/bharati-fire-agent/.venv/bin/python reportlab
+
+  Symptom: drafts go to wrong inbox.
+    Check $GMAIL_ACCOUNT in /opt/bharati-fire-agent/.env on EC2.
+    The account whose token was minted determines the actual inbox,
+    not this env var (it's just a label).
+
+──────────────────────────────────────────────────────────────────────
+COSTS (current trickle)
+──────────────────────────────────────────────────────────────────────
+
+  EC2 t4g.nano (24x7):                 ~$3.40/mo
+  EBS gp3 10 GB:                       ~$1.00/mo
+  Public Elastic IP (none yet):         $0
+  S3 (5 MB tarballs):                   <$0.01
+  Secrets Manager (3 secrets):          $1.20/mo
+  CloudWatch logs (30-day):             ~$0.50/mo at expected volume
+  Anthropic API:                        $0.04 per inquiry handled
+                                        (≈ 3 Claude calls; classify +
+                                         draft + extract)
+
+  Steady state: ~$6/mo + Anthropic spend.
+  At 100 inquiries/day: ~$130/mo total.

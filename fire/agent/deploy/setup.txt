@@ -1,0 +1,115 @@
+DEPLOY GUIDE — Bharati Fire Mail Agent on AWS
+=============================================
+
+Two paths. Pick one.
+
+─────────────────────────────────────────────────────────────────────
+PATH A — EC2 + systemd (recommended for v1)
+─────────────────────────────────────────────────────────────────────
+
+Why: simplest. Polling agent doesn't fit Lambda's 15-min limit / cold
+starts. A nano EC2 costs ~$3/month and runs continuously.
+
+  1. Launch a t4g.nano (Ubuntu 22.04, ARM, 0.5 GB RAM, 8 GB EBS)
+     in the region of your choice. Open NO public ports.
+
+  2. Allocate Elastic IP, attach to instance.
+
+  3. From your laptop:
+       rsync -av --exclude=.venv --exclude=__pycache__ --exclude=data \
+             /Users/arnav/Downloads/fire/agent/ \
+             ubuntu@<elastic-ip>:/opt/bharati-fire-agent/
+
+  4. SSH in and run:
+       sudo bash /opt/bharati-fire-agent/deploy/setup-ec2.sh
+
+  5. Drop your .env, secrets/credentials.json, secrets/token.json in
+     /opt/bharati-fire-agent/ (chown ubuntu:ubuntu).
+
+  6. Copy data/catalog.json + data/domain_rules.json + data/inquiry_reply.jsonl
+     to /opt/bharati-fire-agent/data/.
+     (The inquiry_reply.jsonl is 28 MB — scp once, persists.)
+
+  7. Start it:
+       sudo systemctl start bharati-fire-agent
+       sudo systemctl status bharati-fire-agent
+       tail -f /var/log/bharati-fire-agent/watcher.log
+
+  8. CloudWatch Logs receives /bharati-fire/watcher.
+     Set a CloudWatch alarm on log-group "no events for >10 min" → SNS
+     to your phone for "watcher died" alerts.
+
+─────────────────────────────────────────────────────────────────────
+PATH B — Container (ECS Fargate or local Docker)
+─────────────────────────────────────────────────────────────────────
+
+  docker build -f deploy/Dockerfile -t bharati-fire-agent .
+  docker run --rm \
+       -v $PWD/secrets:/run/secrets:ro \
+       -v $PWD/data:/app/data \
+       --env-file .env \
+       bharati-fire-agent
+
+  For ECS:
+    - push image to ECR
+    - task definition with secrets mounted from AWS Secrets Manager
+    - run as a service with desired count = 1
+
+─────────────────────────────────────────────────────────────────────
+SHADOW MODE (run this first for 1-2 weeks)
+─────────────────────────────────────────────────────────────────────
+
+Override the systemd ExecStart to add --shadow:
+
+  sudo systemctl edit bharati-fire-agent
+  ─────────────────────────────────────
+  [Service]
+  ExecStart=
+  ExecStart=/opt/bharati-fire-agent/.venv/bin/python \
+            /opt/bharati-fire-agent/scripts/watch_inbox.py \
+            --interval 60 --shadow
+  ─────────────────────────────────────
+
+In shadow mode, drafts go to label BFA/Shadow-Review. The customer
+NEVER sees them. The sales team reviews each one and either:
+  - clicks Send (if good) → graduates the message
+  - edits + sends (if mostly good)
+  - deletes (if wrong)
+
+After 200-500 reviews, switch to normal mode (label BFA/Inquiry-Pending).
+
+─────────────────────────────────────────────────────────────────────
+SECRETS MANAGEMENT
+─────────────────────────────────────────────────────────────────────
+
+Anthropic key:
+  - Local dev: agent/.env (gitignored)
+  - Production: AWS Secrets Manager → fetched at boot via
+    `aws secretsmanager get-secret-value --secret-id bharati/anthropic-key`
+    inject into /opt/bharati-fire-agent/.env
+
+Gmail OAuth token:
+  - Refresh token survives indefinitely; access token auto-refreshes.
+  - The token file at secrets/token.json must persist across restarts.
+  - Stage: SSM Parameter Store, fetched on boot, dropped at /opt/.../secrets/
+
+If the .env or token gets exposed (laptop lost, GitHub leak), rotate
+both immediately:
+  - Anthropic dashboard → revoke key
+  - Google Cloud Console → revoke OAuth client ID
+  - Issue new credentials, redeploy.
+
+─────────────────────────────────────────────────────────────────────
+COSTS (rough, US/AP region pricing 2026)
+─────────────────────────────────────────────────────────────────────
+
+  EC2 t4g.nano on-demand:           ~$3.00 /mo
+  Elastic IP:                        $0     (attached)
+  CloudWatch logs (5 GB/mo):         ~$2.50 /mo
+  Anthropic API (Sonnet 4.6):       ~$0.04 per inquiry handled
+                                    (classify + draft + extract = ~3 calls)
+  Gmail API:                         free at this volume
+  S3 (catalog + corpus, 100 MB):    ~$0.01 /mo
+
+  At 100 inquiries/day: ~$130/mo total.
+  At 500 inquiries/day: ~$610/mo total.

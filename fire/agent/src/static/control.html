@@ -1,0 +1,473 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Fire Agent — Control</title>
+<style>
+/* Plain, flat, no decoration. Same restraint as the plant dashboard: colour
+   means something happened, never that something looks nice. The two controls
+   that matter -- what state is it in, and how do I stop it -- are the two
+   largest things on the page. */
+:root{
+  --bg:#EDECE8; --card:#FFF; --line:#C9C6BF; --line2:#DEDCD6;
+  --ink:#1A1A18; --ink2:#54534D; --ink3:#7C7A73;
+  --run:#1F6B47; --stop:#A32017; --warn:#8A5600;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);
+  font:14px/1.45 "Segoe UI",-apple-system,Roboto,Arial,sans-serif}
+.n{font-variant-numeric:tabular-nums}
+.wrap{max-width:1080px;margin:0 auto;padding:18px}
+
+header{background:#fff;border-bottom:1px solid var(--line);padding:14px 0}
+header .wrap{display:flex;align-items:center;gap:14px;padding-top:0;padding-bottom:0}
+header h1{margin:0;font-size:18px;font-weight:700}
+header .sub{font-size:12.5px;color:var(--ink3);margin-top:2px}
+.grow{flex:1}
+
+/* state banner — the first thing you should see */
+.state{display:flex;align-items:center;gap:16px;padding:18px 20px;border:1px solid var(--line);
+  background:#fff;border-left:6px solid var(--ink3);margin-bottom:14px}
+.state.on{border-left-color:var(--run)}
+.state.off{border-left-color:var(--ink3)}
+.state .lamp{width:15px;height:15px;border-radius:50%;background:var(--ink3);flex:0 0 auto}
+.state.on .lamp{background:var(--run)}
+.state .txt .t{font-size:19px;font-weight:700}
+.state .txt .d{font-size:12.5px;color:var(--ink2);margin-top:2px}
+
+button{font:inherit;font-weight:600;padding:11px 22px;border:1px solid var(--line);
+  background:#fff;color:var(--ink);cursor:pointer;font-size:14px}
+button:hover:not(:disabled){background:#F5F4F0}
+button:disabled{opacity:.45;cursor:not-allowed}
+button.go{background:var(--run);border-color:var(--run);color:#fff}
+button.halt{background:var(--stop);border-color:var(--stop);color:#fff;
+  font-size:15px;padding:13px 30px}
+button.go:hover:not(:disabled),button.halt:hover:not(:disabled){filter:brightness(1.1)}
+.btns{display:flex;gap:10px;flex-wrap:wrap}
+
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));
+  gap:12px;margin-bottom:14px}
+.c{background:#fff;border:1px solid var(--line);padding:14px 16px}
+.c .k{font-size:11px;text-transform:uppercase;letter-spacing:.7px;color:var(--ink3)}
+.c .v{font-size:30px;font-weight:700;margin-top:4px;line-height:1}
+.c .v.warn{color:var(--warn)} .c .v.run{color:var(--run)}
+.c .s{font-size:12px;color:var(--ink3);margin-top:3px}
+
+.panel{background:#fff;border:1px solid var(--line);margin-bottom:14px}
+.panel>h2{margin:0;font-size:12px;font-weight:700;letter-spacing:.7px;text-transform:uppercase;
+  color:var(--ink2);padding:9px 16px;border-bottom:1px solid var(--line2);background:#FAF9F6}
+.panel>.b{padding:14px 16px}
+
+table{width:100%;border-collapse:collapse;font-size:13.5px}
+th{text-align:left;font-size:11px;text-transform:uppercase;letter-spacing:.6px;
+  color:var(--ink3);font-weight:700;padding:8px 16px;border-bottom:1px solid var(--line2)}
+td{padding:9px 16px;border-bottom:1px solid #EFEEE9}
+tr:last-child td{border-bottom:0}
+tr:hover td{background:#FAF9F6}
+a.open{color:#1F4E79;font-weight:600;text-decoration:none}
+a.open:hover{text-decoration:underline}
+
+.choice-batch{padding:16px;border-bottom:1px solid var(--line2)}
+.choice-batch:last-child{border-bottom:0}
+.choice-head{display:flex;gap:12px;align-items:flex-start;margin-bottom:12px}
+.choice-head .subject{font-size:15px;font-weight:700}
+.choice-head .meta{font-size:12.5px;color:var(--ink3);margin-top:3px}
+.option-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.option{border:1px solid var(--line2);background:#FCFBF8;display:flex;flex-direction:column;min-width:0}
+.option .option-title{padding:8px 10px;border-bottom:1px solid var(--line2);font-weight:700;font-size:12.5px}
+.option .reply{padding:11px;white-space:pre-wrap;overflow:auto;max-height:280px;
+  font:12.5px/1.5 "Segoe UI",-apple-system,Roboto,Arial,sans-serif;flex:1}
+.option button{margin:0 10px 10px;background:var(--run);border-color:var(--run);color:#fff}
+.attachments{font-size:12px;color:var(--ink2);margin-top:7px}
+@media(max-width:760px){.option-grid{grid-template-columns:1fr}.choice-head{display:block}}
+
+.badge{display:inline-block;padding:2px 9px;font-size:11.5px;font-weight:650;border:1px solid}
+.badge.drafted{color:var(--run);border-color:#B4D7C4;background:#EFF7F2}
+.badge.needs_review{color:var(--warn);border-color:#E0CDA0;background:#FBF6EA}
+.badge.skipped{color:var(--ink3);border-color:var(--line2);background:#F7F6F2}
+.badge.error{color:var(--stop);border-color:#E5B8B3;background:#FBEFEE}
+.badge.awaiting_selection,.badge.awaiting_selection_review{color:var(--warn);border-color:#E0CDA0;background:#FBF6EA}
+
+pre{background:#1E1E1C;color:#E4E2DC;padding:13px 15px;font-size:12px;line-height:1.5;
+  max-height:340px;overflow:auto;margin:0;white-space:pre-wrap}
+.empty{padding:26px 16px;text-align:center;color:var(--ink3);font-size:13px}
+.hint{font-size:12.5px;color:var(--ink3);margin-top:9px;line-height:1.5}
+#msg{position:fixed;left:0;right:0;bottom:0;background:var(--ink);color:#F0EFEA;
+  padding:11px 18px;font-size:13.5px;display:none}
+#msg.on{display:block}
+/* sales desk: same flat cards; colour only where something needs action */
+.tag{display:inline-block;padding:1px 8px;font-size:11.5px;font-weight:650;border:1px solid var(--line2);
+  color:var(--ink2);background:#F7F6F2;white-space:nowrap}
+.tag.act{color:var(--warn);border-color:#E0CDA0;background:#FBF6EA}
+.tag.good{color:var(--run);border-color:#B4D7C4;background:#EFF7F2}
+.tag.bad{color:var(--stop);border-color:#E5B8B3;background:#FBEFEE}
+.card-line{font-size:12.5px;color:var(--ink2);margin-top:6px}
+.style-list{margin:6px 0 0;padding-left:18px;font-size:13px;color:var(--ink2)}
+.desk-note{font-size:12.5px;color:var(--ink3);padding:10px 16px 0}
+dialog{border:1px solid var(--line);padding:0;max-width:460px;background:#fff}
+dialog::backdrop{background:rgba(0,0,0,.35)}
+dialog .b{padding:20px}
+dialog h3{margin:0 0 9px;font-size:16px}
+dialog p{margin:0 0 16px;font-size:13.5px;color:var(--ink2);line-height:1.5}
+</style>
+</head>
+<body>
+
+<header><div class="wrap">
+  <div>
+    <h1>Fire Agent</h1>
+    <div class="sub">Reads new enquiries, prepares four replies, and lets you choose the Gmail draft</div>
+  </div>
+  <div class="grow"></div>
+  <div id="gmail" class="sub"></div>
+</div></header>
+
+<div class="wrap">
+
+  <!-- state + the two controls that matter -->
+  <div class="state off" id="state">
+    <div class="lamp"></div>
+    <div class="txt">
+      <div class="t" id="stateT">Checking…</div>
+      <div class="d" id="stateD">&nbsp;</div>
+    </div>
+    <div class="grow"></div>
+    <div class="btns" id="mainBtns"></div>
+  </div>
+
+  <div class="cards" id="cards"></div>
+
+  <!-- The sales desk: what the inbox would otherwise lose. -->
+  <div class="panel">
+    <h2>Sales desk</h2>
+    <div class="b">
+      <div class="cards" id="deskCards" style="margin-bottom:10px"></div>
+      <div class="btns">
+        <button onclick="act('/api/sales/run','Running the sales checks…')">Run sales checks now</button>
+        <button onclick="act('/api/sales/run?dry=true','Test run of the sales checks: no drafts, labels or WhatsApp…')">Test run (no drafts or messages)</button>
+      </div>
+      <div class="hint" id="deskHint"></div>
+    </div>
+  </div>
+
+  <div class="panel">
+    <h2>Reply options waiting for your selection</h2>
+    <div id="options"></div>
+  </div>
+
+  <div class="panel">
+    <h2>Selected Gmail drafts</h2>
+    <div id="drafts"></div>
+  </div>
+
+  <div class="panel">
+    <h2>Quotes to chase</h2>
+    <div class="desk-note">Follow-ups are drafted on the thread after 3 and 7 days without a reply. A customer reply closes the chase; a purchase order marks it won.</div>
+    <div id="deskQuotes"></div>
+  </div>
+
+  <div class="panel">
+    <h2>Enquiries waiting for a first reply</h2>
+    <div id="deskWaiting"></div>
+  </div>
+
+  <div class="panel">
+    <h2>Tenders closing</h2>
+    <div id="deskTenders"></div>
+  </div>
+
+  <div class="panel">
+    <h2>Refills and maintenance coming due</h2>
+    <div id="deskRenewals"></div>
+  </div>
+
+  <div class="panel">
+    <h2>Payments received</h2>
+    <div id="deskPayments"></div>
+  </div>
+
+  <div class="panel">
+    <h2>How the team writes</h2>
+    <div class="b" id="deskStyle"></div>
+  </div>
+
+  <div class="panel">
+    <h2>Other actions</h2>
+    <div class="b">
+      <div class="btns">
+        <button onclick="act('/api/check-now','Checking the inbox now…')">Check inbox once</button>
+        <button onclick="act('/api/dry-run','Running a test — nothing will be saved…')">Test run (saves nothing)</button>
+        <button onclick="loadLog()">Refresh activity log</button>
+      </div>
+      <div class="hint">
+        <b>Check inbox once</b> reads new mail and prepares four reply choices, then stops.<br>
+        <b>Test run</b> shows all four choices without saving anything.<br>
+        Selecting a reply creates a Gmail draft. The agent <b>never sends email</b>.
+      </div>
+    </div>
+  </div>
+
+  <div class="panel">
+    <h2>Activity log</h2>
+    <div class="b"><pre id="log">Loading…</pre></div>
+  </div>
+</div>
+
+<dialog id="confirm"><div class="b">
+  <h3>Start the agent?</h3>
+  <p>It will check the inbox every minute and prepare four reply options for each enquiry.
+     No Gmail draft is created until you select one, and it can never send email.
+     You can stop it at any time.</p>
+  <div class="btns">
+    <button class="go" onclick="reallyStart()">Yes, start</button>
+    <button onclick="confirm.close()">Cancel</button>
+  </div>
+</div></dialog>
+
+<div id="msg"></div>
+
+<script>
+const $=s=>document.querySelector(s);
+const confirmDlg=$("#confirm");
+let busy=false;
+
+function say(t,keep){const m=$("#msg");m.textContent=t;m.classList.add("on");
+  clearTimeout(say._t); if(!keep) say._t=setTimeout(()=>m.classList.remove("on"),4000);}
+async function api(u,o){const r=await fetch(u,o);
+  if(!r.ok){let d=await r.text(); try{d=JSON.parse(d).detail||d}catch(e){} throw new Error(d)}
+  return r.headers.get("content-type")?.includes("json")?r.json():r.text();}
+const esc=s=>String(s==null?"":s).replace(/[<>&]/g,c=>({"<":"&lt;",">":"&gt;","&":"&amp;"}[c]));
+const ago=t=>{ if(!t)return "—";
+  const m=Math.floor((Date.now()-new Date(t.replace(" ","T")+"Z"))/60000);
+  if(m<1)return "just now"; if(m<60)return m+" min ago";
+  const h=Math.floor(m/60); if(h<24)return h+" hr ago";
+  return Math.floor(h/24)+" days ago"; };
+
+async function load(){
+  let s;
+  try{ s=await api("/api/status"); }
+  catch(e){ $("#stateT").textContent="Cannot reach the agent";
+            $("#stateD").textContent="The control panel is running but the backend did not respond.";
+            return; }
+
+  $("#gmail").innerHTML = s.gmail_connected
+    ? 'Gmail connected' : '<b style="color:var(--stop)">Gmail not connected</b>';
+
+  const st=$("#state");
+  st.className = "state " + (s.running ? "on" : "off");
+  $("#stateT").textContent = s.running ? "Running" : "Stopped";
+  $("#stateD").textContent = s.running
+    ? `Checking for new enquiries automatically · last activity ${ago(s.last_activity)}`
+    : (s.gmail_connected ? "Not checking for new enquiries right now."
+                         : "Gmail must be connected before the agent can run.");
+
+  $("#mainBtns").innerHTML = s.running
+    ? `<button class="halt" onclick="stopIt()">Stop the agent</button>`
+    : `<button class="go" onclick="confirmDlg.showModal()" ${s.gmail_connected?"":"disabled"}>Start the agent</button>`;
+
+  const t=s.today||{}, tot=s.totals||{};
+  const selectedToday=(t.drafted||0)+(t.needs_review||0)+(t.shadow_drafted||0)+(t.internal_forward_drafted||0);
+  const selectedTotal=(tot.drafted||0)+(tot.needs_review||0)+(tot.shadow_drafted||0)+(tot.internal_forward_drafted||0);
+  const reviewTotal=(tot.needs_review||0)+(tot.awaiting_selection_review||0);
+  $("#cards").innerHTML=[
+    ["Waiting for selection", s.pending_selection||0, "four reply choices each", (s.pending_selection>0?"warn":"")],
+    ["Drafts selected today", selectedToday, "created in Gmail", "run"],
+    ["Need a closer look", reviewTotal, "flagged by the checks", (reviewTotal>0?"warn":"")],
+    ["Selected in total", selectedTotal, "since the agent started", ""],
+    ["Last activity", ago(s.last_activity), "", ""],
+  ].map(([k,v,sub,c])=>`<div class="c"><div class="k">${k}</div>
+     <div class="v ${c}">${v}</div><div class="s">${sub}</div></div>`).join("");
+
+  loadOptions();
+  loadDrafts();
+  loadDesk();
+}
+
+async function loadOptions(){
+  let batches=[]; try{ batches=await api("/api/draft-options?limit=40"); }catch(e){}
+  if(!batches.length){
+    $("#options").innerHTML='<div class="empty">No reply choices are waiting. New enquiries will appear here with four options.</div>';
+    return;
+  }
+  $("#options").innerHTML=batches.map(b=>`<section class="choice-batch">
+    <div class="choice-head">
+      <div class="grow">
+        <div class="subject">${esc(b.subject||"(No subject)")}</div>
+        <div class="meta">From ${esc(b.sender_name||b.sender||"Unknown sender")}${b.sender_name&&b.sender?` &lt;${esc(b.sender)}&gt;`:""}
+          · ${ago(b.created_at)} · ${esc((b.intent||"reply").replace(/_/g," "))}
+          ${b.quote_ref?` · quotation ${esc(b.quote_ref)}`:""}</div>
+        ${b.attachments?.length?`<div class="attachments">Will attach: ${b.attachments.map(esc).join(", ")}</div>`:""}
+        <div class="card-line" data-card="${esc(b.sender||"")}">${esc(CARDS[b.sender]||"Looking up customer history…")}</div>
+      </div>
+      ${b.status==="awaiting_selection_review"?'<span class="badge needs_review">needs closer review</span>':""}
+    </div>
+    <div class="option-grid">${(b.options||[]).map((o,i)=>`<article class="option">
+      <div class="option-title">Option ${i+1} · ${esc(o.label||"")}</div>
+      <div class="reply">${esc(o.body||"")}</div>
+      <button data-message="${esc(b.message_id)}" data-index="${Number(o.index)}" onclick="selectOption(this)">Use this reply</button>
+    </article>`).join("")}</div>
+  </section>`).join("");
+  fillCards();
+}
+
+// Customer history lines, fetched once per sender rather than every refresh.
+const CARDS={};
+async function fillCards(){
+  for(const el of document.querySelectorAll("[data-card]")){
+    const email=el.dataset.card; if(!email) { el.textContent=""; continue; }
+    if(!(email in CARDS)){
+      CARDS[email]="";
+      try{ CARDS[email]=(await api(`/api/customers/card?email=${encodeURIComponent(email)}`)).line; }
+      catch(e){ CARDS[email]="Customer history unavailable."; }
+    }
+    el.textContent=CARDS[email];
+  }
+}
+
+const rs=v=>v==null?"—":"Rs. "+Math.round(v).toLocaleString("en-IN");
+const tbl=(head,rows)=>`<table><thead><tr>${head.map(h=>`<th>${h}</th>`).join("")}</tr></thead>
+  <tbody>${rows.join("")}</tbody></table>`;
+const gmailLink=t=>t?`<a class="open" href="https://mail.google.com/mail/u/0/#all/${encodeURIComponent(t)}" target="_blank" rel="noopener">Open →</a>`:"";
+const day=t=>t?String(t).slice(0,10):"—";
+
+async function loadDesk(){
+  let d; try{ d=await api("/api/sales/summary"); }catch(e){ $("#deskHint").textContent="Sales desk unavailable: "+e.message; return; }
+  const q=d.quotes||{}, pay=(d.payments||{}).counts||{}, h=d.history;
+  const due3=(d.tenders||[]).filter(t=>t.hours_left!=null&&t.hours_left<=72).length;
+  const renewDue=(d.renewals||[]).filter(r=>!r.offered).length;
+  $("#deskCards").innerHTML=[
+    ["Open quotes", q.open||0, q.open_value_inr?rs(q.open_value_inr)+" waiting":"being chased", q.open?"warn":""],
+    ["Won", q.won||0, q.won_value_inr?rs(q.won_value_inr):"orders and payments", q.won?"run":""],
+    ["Gone cold", q.cold||0, "worth a phone call", q.cold?"warn":""],
+    ["Enquiries waiting", (d.unanswered||[]).length, "no reply yet", (d.unanswered||[]).length?"warn":""],
+    ["Tenders ≤ 3 days", due3, `${(d.tenders||[]).length} open`, due3?"warn":""],
+    ["Renewals due", renewDue, `${d.renewal_offers||0} offers drafted`, renewDue?"warn":""],
+    ["Payments to check", (pay.short||0)+(pay.unmatched||0)+(pay.unread||0), `${pay.matched||0} matched`, (pay.short||pay.unmatched)?"warn":""],
+  ].map(([k,v,sub,c])=>`<div class="c"><div class="k">${k}</div>
+     <div class="v ${c}">${v}</div><div class="s">${sub}</div></div>`).join("");
+  const base=h?`From past mail: ${h.enquiry_threads} enquiries, ${h.enquiries_without_email_reply} with no email reply; `
+    +`${h.quotes_sent} quotes sent, ${h.quotes_answered} answered (${Math.round(100*h.quotes_answered/Math.max(1,h.quotes_sent))}%); `
+    +`median first reply ${h.median_first_reply_hours} h. `:"Run scripts/sales_desk.py seed once to learn from past mail. ";
+  $("#deskHint").textContent=base+(d.last_run?`Last sales check ${ago(d.last_run.replace("T"," ").slice(0,19))}.`:"Sales checks have not run yet.")
+    +(d.last_errors?.length?` Last run had ${d.last_errors.length} error(s): see the log.`:"");
+
+  const qs=(q.list||[]);
+  $("#deskQuotes").innerHTML=qs.length?tbl(["Quoted","Customer","Quote","Value","Follow-ups","Status",""],qs.map(x=>`<tr>
+      <td class="n">${x.days_since_quote!=null?x.days_since_quote+" days ago":"—"}</td>
+      <td>${esc(x.customer_name||x.customer_email||"—")}</td>
+      <td class="n">${esc(x.quote_ref.startsWith("SENT-")?"sent by hand":x.quote_ref)}</td>
+      <td class="n">${rs(x.total_inr)}</td>
+      <td class="n">${x.followups}</td>
+      <td>${x.status==="cold"?'<span class="tag act">gone cold: call</span>':x.sent_confirmed?'<span class="tag">waiting for reply</span>':'<span class="tag">draft not sent yet</span>'}</td>
+      <td>${gmailLink(x.thread_id)}</td></tr>`))
+    :'<div class="empty">No open quotes. Quotes appear here once a reply with a quotation is selected, or sent by hand.</div>';
+
+  const w=d.unanswered||[];
+  $("#deskWaiting").innerHTML=w.length?tbl(["Waiting","From","Subject",""],w.map(x=>`<tr>
+      <td class="n"><span class="tag ${x.hours_waiting>24?"bad":"act"}">${Math.round(x.hours_waiting)} h</span></td>
+      <td>${esc(x.sender_name||x.sender)}</td><td>${esc(x.subject||"")}</td><td>${gmailLink(x.thread_id)}</td></tr>`))
+    :'<div class="empty">Every enquiry seen so far has a reply.</div>';
+
+  const t=d.tenders||[];
+  $("#deskTenders").innerHTML=t.length?tbl(["Closes","Type","Buyer","Tender","Items",""],t.map(x=>`<tr>
+      <td class="n">${x.hours_left==null?(x.closing_soon?'<span class="tag act">closing soon</span>':"date not stated")
+        :`<span class="tag ${x.hours_left<=24?"bad":x.hours_left<=72?"act":""}">${x.hours_left<48?Math.round(x.hours_left)+" h":Math.round(x.hours_left/24)+" days"}</span>`}</td>
+      <td>${x.our_product?'<span class="tag good">our products</span>':'<span class="tag">other items</span>'}</td>
+      <td>${esc(x.buyer||"—")}</td><td>${esc(x.title||x.event_key)}</td><td>${esc(x.items||"—")}</td>
+      <td>${gmailLink(x.thread_id)}</td></tr>`))
+    :'<div class="empty">No open tenders found in the last 60 days of mail.</div>';
+
+  const r=d.renewals||[];
+  $("#deskRenewals").innerHTML=r.length?tbl(["Due","Customer","Last service","",""],r.map(x=>`<tr>
+      <td class="n">${day(x.due_on)}</td><td>${esc(x.customer_email||x.customer_key)}</td>
+      <td>${esc(x.kind)} on ${day(x.happened_on)}</td>
+      <td>${x.offered?'<span class="tag good">offer drafted</span>':'<span class="tag act">offer due</span>'}</td>
+      <td>${gmailLink(x.thread_id)}</td></tr>`))
+    :'<div class="empty">No customer is due in the next 30 days.</div>';
+
+  const p=(d.payments||{}).list||[];
+  const ptag={matched:"good",short:"act",unmatched:"act",unread:"act"};
+  $("#deskPayments").innerHTML=p.length?tbl(["Received","Payer","Amount","Reference","Match",""],p.map(x=>`<tr>
+      <td class="n">${day(x.received_at)}</td><td>${esc(x.payer||"—")}</td><td class="n">${rs(x.amount_inr)}</td>
+      <td class="n">${esc(x.reference||"—")}</td>
+      <td><span class="tag ${ptag[x.status]||""}">${esc(x.status)}</span> <span class="s">${esc(x.note||"")}</span></td>
+      <td>${gmailLink(x.thread_id)}</td></tr>`))
+    :'<div class="empty">No payment advices read yet.</div>';
+
+  const s=d.style||{};
+  $("#deskStyle").innerHTML=(s.replies_studied?`Learned from <b>${s.replies_studied}</b> replies the team sent: typical length about ${s.median_words} words,
+      opening ${esc((s.greetings||[]).join(" / ")||"—")}, closing “${esc((s.signoff||"").split("\n")[0])}”.`
+      :"Not learned yet: run scripts/sales_desk.py seed.")
+    +(s.reviewed?`<br>Drafts compared with what was actually sent: <b>${s.reviewed}</b>, ${s.average_kept_pct}% of the wording kept on average, ${s.sent_unchanged} sent unchanged.`:"")
+    +((s.avoid||[]).length?`<div class="hint">Reviewers keep deleting these, so drafts now avoid them:</div><ul class="style-list">${s.avoid.map(a=>`<li>${esc(a)}</li>`).join("")}</ul>`:"");
+}
+
+async function selectOption(btn){
+  if(busy)return;
+  const messageId=btn.dataset.message, index=Number(btn.dataset.index);
+  if(!window.confirm(`Use option ${index+1} and create it as the Gmail draft?`))return;
+  busy=true; document.querySelectorAll("button").forEach(b=>b.disabled=true);
+  say("Creating the selected Gmail draft…",true);
+  try{
+    const r=await api(`/api/draft-options/${encodeURIComponent(messageId)}/select/${index}`,{method:"POST"});
+    say(r.warning?`Draft created. ${r.warning}`:"Selected reply saved as a Gmail draft.");
+  }catch(e){ say("Could not create the draft: "+e.message); }
+  finally{
+    busy=false; document.querySelectorAll("button").forEach(b=>b.disabled=false);
+    load(); loadLog();
+  }
+}
+
+async function loadDrafts(){
+  let rows=[]; try{ rows=await api("/api/recent?limit=40"); }catch(e){}
+  const draftStatuses=new Set(["drafted","needs_review","shadow_drafted","internal_forward_drafted"]);
+  rows=rows.filter(r=>r.draft_id&&draftStatuses.has(String(r.status||"")));
+  if(!rows.length){
+    $("#drafts").innerHTML='<div class="empty">No reply has been selected yet.</div>';
+    return;
+  }
+  $("#drafts").innerHTML=`<table>
+    <thead><tr><th>When</th><th>Type</th><th>Customer / Dealer</th>
+      <th>Quotation</th><th>Status</th><th></th></tr></thead>
+    <tbody>${rows.map(r=>`<tr>
+      <td class="n">${ago(r.processed_at)}</td>
+      <td>${esc((r.intent||"—").replace(/_/g," "))}</td>
+      <td>${esc(r.audience||"—")}</td>
+      <td class="n">${esc(r.quote_ref||"—")}</td>
+      <td><span class="badge ${esc(r.status||"skipped")}">${esc((r.status||"—").replace(/_/g," "))}</span></td>
+      <td>${r.gmail_url?`<a class="open" href="${r.gmail_url}" target="_blank" rel="noopener">Open in Gmail →</a>`:""}</td>
+    </tr>`).join("")}</tbody></table>`;
+}
+
+async function loadLog(){
+  try{ $("#log").textContent = await api("/api/log?lines=200"); }
+  catch(e){ $("#log").textContent = "Could not read the log."; }
+}
+
+function reallyStart(){ confirmDlg.close(); act("/api/start?interval=60","Starting…"); }
+async function stopIt(){ await act("/api/stop","Stopping…"); }
+
+async function act(url,note){
+  if(busy) return; busy=true;
+  document.querySelectorAll("button").forEach(b=>b.disabled=true);
+  say(note,true);
+  try{
+    const r=await api(url,{method:"POST"});
+    if(r.output){ $("#log").textContent=r.output; say(r.ok?"Finished — see the activity log below.":"Finished with errors — see the log."); }
+    else if(r.already){ say("It was already running."); }
+    else if(r.already_stopped){ say("It was already stopped."); }
+    else { say("Done."); }
+  }catch(e){ say("Could not do that: "+e.message); }
+  finally{
+    busy=false;
+    document.querySelectorAll("button").forEach(b=>b.disabled=false);
+    load(); loadLog();
+  }
+}
+
+load(); loadLog();
+setInterval(()=>{ if(!busy) load(); }, 15000);
+</script>
+</body>
+</html>

@@ -1,0 +1,11 @@
+[Unit]
+Description=Run Bharati Fire Mail Agent daily digest draft
+
+[Timer]
+# EC2 runs in UTC. 19:15 UTC = 00:45 IST.
+OnCalendar=*-*-* 19:15:00
+Persistent=true
+RandomizedDelaySec=5m
+
+[Install]
+WantedBy=timers.target

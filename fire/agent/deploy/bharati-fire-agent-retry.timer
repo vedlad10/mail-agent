@@ -1,0 +1,12 @@
+[Unit]
+Description=Retry transient Bharati Fire agent failures every 15 minutes
+
+[Timer]
+OnBootSec=5min
+OnUnitActiveSec=15min
+RandomizedDelaySec=60
+Persistent=true
+Unit=bharati-fire-agent-retry.service
+
+[Install]
+WantedBy=timers.target

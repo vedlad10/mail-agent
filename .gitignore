@@ -1,0 +1,19 @@
+# virtualenv
+fire/env/
+
+# Python
+__pycache__/
+*.pyc
+*.pyo
+
+# secrets and credentials
+fire/agent/secrets/
+fire/agent/.env
+*.token.json
+credentials.json
+
+# runtime data (DB, PDFs, eval runs, catalog backups)
+fire/agent/data/
+
+# macOS
+.DS_Store

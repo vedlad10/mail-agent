@@ -1,0 +1,17 @@
+[Unit]
+Description=Bharati Fire Mail Agent sales desk (follow-ups, enquiries, tenders, renewals, payments)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=ubuntu
+Group=ubuntu
+WorkingDirectory=/opt/bharati-fire-agent
+EnvironmentFile=/opt/bharati-fire-agent/.env
+ExecStart=/opt/bharati-fire-agent/.venv/bin/python /opt/bharati-fire-agent/scripts/sales_desk.py run
+StandardOutput=append:/var/log/bharati-fire-agent/sales.log
+StandardError=append:/var/log/bharati-fire-agent/sales.err
+
+[Install]
+WantedBy=multi-user.target

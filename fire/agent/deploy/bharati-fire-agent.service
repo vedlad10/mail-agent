@@ -1,0 +1,26 @@
+[Unit]
+Description=Bharati Fire Mail Agent (inbox watcher + draft generator)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=ubuntu
+Group=ubuntu
+WorkingDirectory=/opt/bharati-fire-agent
+EnvironmentFile=/opt/bharati-fire-agent/.env
+ExecStart=/opt/bharati-fire-agent/.venv/bin/python /opt/bharati-fire-agent/scripts/watch_inbox.py --interval 30 --max-per-poll 15 --shadow
+Restart=on-failure
+RestartSec=15
+StandardOutput=append:/var/log/bharati-fire-agent/watcher.log
+StandardError=append:/var/log/bharati-fire-agent/watcher.err
+
+# Security hardening
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/opt/bharati-fire-agent/data /var/log/bharati-fire-agent
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target
