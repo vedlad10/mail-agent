@@ -1,0 +1,34 @@
+services:
+  - type: web
+    name: bharati-fire-mail-agent
+    runtime: python
+    plan: free
+    rootDir: fire/agent
+    buildCommand: pip install -r requirements.txt
+    startCommand: python scripts/control_panel.py --host 0.0.0.0 --port $PORT --no-browser
+    healthCheckPath: /api/status
+    envVars:
+      - key: PYTHON_VERSION
+        value: "3.11.9"
+      - key: PYTHONUNBUFFERED
+        value: "1"
+      - key: DATA_DIR
+        value: ./data
+      - key: GMAIL_CREDENTIALS_PATH
+        value: ./secrets/credentials.json
+      - key: GMAIL_TOKEN_PATH
+        value: ./secrets/token.json
+      - key: ANTHROPIC_API_KEY
+        sync: false
+      - key: MAIL_FOLLOWUP_DAYS
+        value: "3,7"
+      - key: MAIL_COLD_AFTER_DAYS
+        value: "21"
+      - key: MAIL_UNANSWERED_HOURS
+        value: "4"
+      - key: MAIL_RENEWAL_MONTHS
+        value: "refill=12,amc=12,supply=12"
+      - key: MAIL_RENEWAL_MAX_DRAFTS
+        value: "10"
+      - key: MAIL_APPROVAL_TOKEN
+        sync: false
