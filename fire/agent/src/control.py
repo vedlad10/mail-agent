@@ -47,6 +47,50 @@ LOGFILE = DATA / "watcher.log"
 LABEL_OPTIONS = "BFA/Reply-Options"
 LABEL_RETRY = "BFA/Retry"
 
+
+def _token_path() -> Path:
+    raw = os.environ.get("GMAIL_TOKEN_PATH", "").strip()
+    if raw:
+        p = Path(raw)
+        return p if p.is_absolute() else (ROOT / p)
+    return ROOT / "secrets" / "token.json"
+
+
+def _cred_path() -> Path:
+    raw = os.environ.get("GMAIL_CREDENTIALS_PATH", "").strip()
+    if raw:
+        p = Path(raw)
+        return p if p.is_absolute() else (ROOT / p)
+    return ROOT / "secrets" / "credentials.json"
+
+
+def _bootstrap_secrets() -> None:
+    """Materialize Gmail OAuth JSON files from env vars or /etc/secrets (e.g., Render)."""
+    for env_key, filename, dest in (
+        ("GMAIL_CREDENTIALS_JSON", "credentials.json", _cred_path()),
+        ("GMAIL_TOKEN_JSON", "token.json", _token_path()),
+    ):
+        if dest.exists():
+            continue
+        val = os.environ.get(env_key, "").strip()
+        if val:
+            dest.parent.mkdir(parents=True, exist_ok=True)
+            dest.write_text(val, encoding="utf-8")
+            continue
+        for fallback in (Path("/etc/secrets") / filename, ROOT / filename):
+            if fallback.exists() and fallback != dest:
+                dest.parent.mkdir(parents=True, exist_ok=True)
+                dest.write_text(fallback.read_text(encoding="utf-8"), encoding="utf-8")
+                break
+
+
+def _gmail_connected() -> bool:
+    _bootstrap_secrets()
+    return _token_path().exists()
+
+
+_bootstrap_secrets()
+
 # watch_inbox.py logs Unicode (arrows, em dashes). A console attached to a
 # real terminal gets UTF-8 on Windows, but a piped/captured child falls back
 # to the system ANSI codepage and crashes on the first such character --
@@ -125,7 +169,7 @@ def start(interval: int = 60):
     st = watcher_status()
     if st["running"]:
         return {"ok": True, "already": True, **st}
-    if not (ROOT / "secrets" / "token.json").exists():
+    if not _gmail_connected():
         raise HTTPException(400, "Gmail is not connected yet. Run scripts/gmail_auth.py once.")
 
     LOGFILE.parent.mkdir(parents=True, exist_ok=True)
@@ -201,7 +245,7 @@ def stop():
 @app.post("/api/check-now")
 def check_now():
     """One pass over the inbox, reply choices queued. Runs to completion, then exits."""
-    if not (ROOT / "secrets" / "token.json").exists():
+    if not _gmail_connected():
         raise HTTPException(400, "Gmail is not connected yet. Run scripts/gmail_auth.py once.")
     r = subprocess.run(
         [sys.executable, str(ROOT / "scripts" / "watch_inbox.py"), "--once"],
@@ -257,7 +301,7 @@ def _quote_total(attachments: list) -> float | None:
 @app.get("/api/status")
 def status():
     st = watcher_status()
-    st["gmail_connected"] = (ROOT / "secrets" / "token.json").exists()
+    st["gmail_connected"] = _gmail_connected()
     st["today"] = {}
     st["totals"] = {"drafted": 0, "needs_review": 0, "skipped": 0}
     st["pending_selection"] = 0
@@ -312,7 +356,7 @@ def select_draft_option(message_id: str, option_index: int):
 
     Serialized and idempotent so a double-click cannot create two drafts.
     """
-    if not (ROOT / "secrets" / "token.json").exists():
+    if not _gmail_connected():
         raise HTTPException(400, "Gmail is not connected yet. Run scripts/gmail_auth.py once.")
 
     with _selection_lock:
@@ -474,7 +518,7 @@ def sales_summary():
 @app.post("/api/sales/run")
 def sales_run(dry: bool = False):
     """The daily sales-desk pass, now. Drafts and labels only; never sends mail."""
-    if not (ROOT / "secrets" / "token.json").exists():
+    if not _gmail_connected():
         raise HTTPException(400, "Gmail is not connected yet. Run scripts/gmail_auth.py once.")
     args = [sys.executable, str(ROOT / "scripts" / "sales_desk.py"), "run"]
     if dry:
