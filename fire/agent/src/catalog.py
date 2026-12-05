@@ -131,7 +131,10 @@ class Catalog:
     @classmethod
     def load(cls, path: Path | None = None) -> "Catalog":
         path = path or DATA / "catalog.json"
-        data = json.loads(path.read_text())
+        if not path.exists():
+            print(f"[catalog] warning: {path} not found; starting with empty catalog")
+            return cls([])
+        data = json.loads(path.read_text(encoding="utf-8"))
         return cls([Product(p) for p in data["products"]])
 
     # Cross-category penalty: tokens that strongly identify a product family.
