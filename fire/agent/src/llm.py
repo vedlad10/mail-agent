@@ -11,6 +11,7 @@ touches one file rather than every prompt site.
 """
 from __future__ import annotations
 
+import inspect
 import json
 import os
 import random
@@ -37,6 +38,7 @@ _NO_SAMPLING_PARAMS_MODELS = {
     "claude-fable-5", "claude-mythos-5",
 }
 
+_SDK_ACCEPTS_TEMPERATURE = "temperature" in inspect.signature(anthropic.resources.Messages.create).parameters
 _client: Anthropic | None = None
 
 
@@ -119,7 +121,7 @@ def complete_text(
         system=system or "",
         messages=[{"role": "user", "content": user_content}],
     )
-    if model not in _NO_SAMPLING_PARAMS_MODELS:
+    if _SDK_ACCEPTS_TEMPERATURE and model not in _NO_SAMPLING_PARAMS_MODELS:
         kwargs["temperature"] = temperature
 
     # Streaming is required for large max_tokens; otherwise normal call.
